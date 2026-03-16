@@ -9,7 +9,7 @@ export default function App() {
     return (
         <View style={{ flex: 1 }}>
             {selected ? (
-                <DetalleSolicitud solicitud={selected}
+                <DetalleSolicitud data={selected}
                     onBack={() => setSelected(null)}
                 />
             ) : (

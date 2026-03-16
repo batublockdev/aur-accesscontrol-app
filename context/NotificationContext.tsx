@@ -1,5 +1,6 @@
 import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
 import * as Notifications from "expo-notifications";
+import { Href, router } from "expo-router";
 import React, {
     createContext,
     ReactNode,
@@ -8,7 +9,6 @@ import React, {
     useRef,
     useState,
 } from "react";
-
 interface NotificationContextType {
     expoPushToken: string | null;
     notification: Notifications.Notification | null;
@@ -30,7 +30,22 @@ export const useNotification = () => {
 interface NotificationProviderProps {
     children: ReactNode;
 }
+function toQueryParams(obj: any): Record<string, string> {
+    if (!obj || typeof obj !== "object") return {};
 
+    const result: Record<string, string> = {};
+
+    for (const key in obj) {
+        const value = obj[key];
+
+        if (value === undefined || value === null) continue;
+
+        result[key] =
+            typeof value === "string" ? value : JSON.stringify(value);
+    }
+
+    return result;
+}
 export const NotificationProvider: React.FC<NotificationProviderProps> = ({
     children,
 }) => {
@@ -57,11 +72,16 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
 
         responseListener.current =
             Notifications.addNotificationResponseReceivedListener((response) => {
-                console.log(
-                    "🔔 Notification response:",
-                    response.notification.request.content.data
-                );
-                // handle deep links / navigation here
+                const data = response.notification.request.content.data;
+                console.log("📲 Notification response received:", data);
+                if (!data?.screen) return;
+
+                const params = toQueryParams(data.params);
+
+                const query = new URLSearchParams(params).toString();
+                const path = query ? `${data.screen}?${query}` : data.screen;
+
+                router.push(path as Href);
             });
 
         return () => {
