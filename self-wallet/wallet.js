@@ -17,12 +17,12 @@ const { Keypair, StrKey,
 
 const StellarSdk = require("stellar-sdk");
 const server = new StellarSdk.Horizon.Server(
-    "https://horizon-testnet.stellar.org",
+    "https://horizon.stellar.org",
 );
 
 //const sourceKeypairAdmin = Keypair.fromSecret("SAO5QJMENIQ5K2Q7CK6TJ4AZCAQXGKV6RKZ6TRSY73E5GR2U2C5XXNMY");
 
-const adminPublicKey = "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY";
+const adminPublicKey = "GAP6TOTEBNX6JDV7JUYNUD6J4QCYMNL7R6AHZU237UCCTN6WGEKLZCFG";
 
 // ---------- Helpers ----------
 function toB64(arrayBuffer) {
@@ -201,7 +201,7 @@ export async function decryptOnly(keystore, password) {
     console.log("Short ID from PubKey:", shortId);
     return shortId;
 }*/
-export async function Trustline(keypairUser, newPub) {
+/*export async function Trustline(keypairUser, newPub) {
     const account = await server.loadAccount(keypairUser.publicKey());
     const assetUSD = new Asset("USD", "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY");
     const assetTRUST = new Asset("TRUST", "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY");
@@ -226,15 +226,15 @@ export async function Trustline(keypairUser, newPub) {
     }
     console.log("✅ Trustline created successfully");
 
-}
+}*/
 async function signByAdmin(tx) {
     try {
-        const response = await fetch('https://inez-appealable-lilly.ngrok-free.dev/api/sign-transaction', {
+        const response = await fetch('https://aur-api-production.up.railway.app/api/sign-transaction', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 xdr: tx.toXDR(),          // explicit format
-                network: 'TESTNET'
+                network: 'PUBLIC'
             })
         });
 
@@ -247,7 +247,7 @@ async function signByAdmin(tx) {
         // Most common pattern: server returns base64-encoded envelope XDR
         const signedTx = new StellarSdk.Transaction(
             data.signed_xdr,
-            StellarSdk.Networks.TESTNET
+            StellarSdk.Networks.PUBLIC
         );
 
         return signedTx;   // ← now a ready-to-submit Transaction object
@@ -263,7 +263,7 @@ export async function createAccountTobeSigner(newKey) {
 
     const tx = new TransactionBuilder(accountAdmin, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: Networks.TESTNET
+        networkPassphrase: Networks.PUBLIC
     })
         .addOperation(
             StellarSdk.Operation.beginSponsoringFutureReserves({
@@ -320,11 +320,11 @@ export async function ChangeSigner(oldkey, newKey, doesOldKeyHasGuardian, isMast
     console.log("Calculated new key weight:", weight);
     const configBuilder = new TransactionBuilder(accountAdmin, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: Networks.TESTNET
+        networkPassphrase: Networks.PUBLIC
     })
     const configBuilderRemove = new TransactionBuilder(accountAdmin, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: Networks.TESTNET
+        networkPassphrase: Networks.PUBLIC
     })
 
 
@@ -403,7 +403,7 @@ export async function AddSigner(mainkey, key, newKey, doesOldKeyhasMaxWeight) {
 
     const configBuilder = new TransactionBuilder(accountAdmin, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: Networks.TESTNET
+        networkPassphrase: Networks.PUBLIC
     })
 
     // give more weight to old key if it has guardian, so that new key alone cannot sign
@@ -467,11 +467,11 @@ export async function Add_AdmSign_Trustline(keypairUser) {
     const account = await server.loadAccount(keypairUser.publicKey());
 
 
-    const assetUSD = new Asset("USD", "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY");
+    const assetUSD = new Asset("USDC", "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN");
 
     const tx = new TransactionBuilder(account, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: Networks.TESTNET
+        networkPassphrase: Networks.PUBLIC
     })
         .addOperation(Operation.setOptions({
             signer: { ed25519PublicKey: adminPublicKey, weight: 1 }
@@ -510,7 +510,7 @@ export async function removeAccountSponsorship(accountPublicKey) {
 
     const tx = new StellarSdk.TransactionBuilder(sponsorAccount, {
         fee: await server.fetchBaseFee(),
-        networkPassphrase: StellarSdk.Networks.TESTNET
+        networkPassphrase: StellarSdk.Networks.PUBLIC
     })
         .addOperation(
             StellarSdk.Operation.revokeAccountSponsorship({

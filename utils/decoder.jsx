@@ -1,5 +1,8 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
-export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
+export function parseXdrToSolicitudes(xdr, network, id, status, date_created, tx_hash) {
+  const formatAmount = (amount) => {
+    return parseFloat(amount).toString();
+  };
   console.log("Parsing XDR:", { xdr, network, id, status, date_created });
   const tx = StellarSdk.TransactionBuilder.fromXDR(
     xdr,
@@ -7,18 +10,60 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
   );
   return tx.operations.map((op, index) => {
     switch (op.type) {
+      case "pathPaymentStrictSend":
+        return {
+          id,
+          status,
+          date_created,
+          tx_hash,
+          xdr: xdr,
+          type: "PATH_PAYMENT_STRICT_SEND",
+          title: "Swap / Pago con conversión",
+          dapp: "Stellar",
+          sourceAccount: tx.source,
+          destination: op.destination,
+          amount: formatAmount(op.sendAmount),
+          signatures: tx.signatures,
+
+          assetCode: op.sendAsset.isNative()
+            ? "XLM"
+            : op.sendAsset.code,
+
+          assetIssuer: op.sendAsset.isNative()
+            ? null
+            : op.sendAsset.issuer,
+
+          // 🔥 extra fields (same style, just extended)
+          destAsset: op.destAsset.isNative()
+            ? "XLM"
+            : op.destAsset.code,
+
+          destIssuer: op.destAsset.isNative()
+            ? null
+            : op.destAsset.issuer,
+
+          destMin: formatAmount(op.destMin),
+
+          path: op.path.map(p =>
+            p.isNative() ? "XLM" : p.code
+          ),
+        };
+
+
       case "payment":
         return {
           id,
           status,
           date_created,
+          tx_hash,
+
           xdr: xdr,
           type: "PAYMENT",
           title: "Pago",
           dapp: "Stellar",
           sourceAccount: tx.source,
           destination: op.destination,
-          amount: op.amount,
+          amount: formatAmount(op.amount),
           signatures: tx.signatures,
           assetCode:
             op.asset.isNative()
@@ -34,6 +79,8 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
           id,
           status,
           date_created,
+          tx_hash,
+
           xdr: xdr,
           type: "CHANGE_TRUST",
           title: "Trustline",
@@ -51,6 +98,8 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
           status,
           date_created,
           xdr,
+          tx_hash,
+
           signatures: tx.signatures,
 
           type: "CREATE_ACCOUNT",
@@ -58,7 +107,7 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
           dapp: "Stellar",
           sourceAccount: tx.source,
           destination: op.destination,
-          amount: op.startingBalance,
+          amount: formatAmount(op.startingBalance),
         };
 
       case "setOptions":
@@ -67,6 +116,8 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
           status,
           date_created,
           xdr,
+          tx_hash,
+
           signatures: tx.signatures,
 
           type: "SET_OPTIONS",
@@ -83,6 +134,8 @@ export function parseXdrToSolicitudes(xdr, network, id, status, date_created) {
         return {
           id,
           status,
+          tx_hash,
+
           signatures: tx.signatures,
 
           date_created,

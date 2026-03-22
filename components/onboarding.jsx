@@ -10,10 +10,13 @@ import WhatsAppStep from "./steps/WhatsAppStep";
 import StepsIndicator from "./StepsIndicator";
 let TOTAL_STEPS = 5;
 
-export default function OnboardingScreen({ onFinish }) {
+export default function OnboardingScreen({ onFinish, onGuessMode }) {
 
-    const finish = () => {
+    const finish = (invitado) => {
         onFinish();
+    };
+    const guess = (invitado) => {
+        onGuessMode();
     };
     const [step, setStep] = useState(0);
     const [userData, setUserData] = useState({
@@ -59,6 +62,9 @@ export default function OnboardingScreen({ onFinish }) {
         setUserData(prev => {
             const updated = { ...prev, ...merged };
             console.log("Clean userData update:", updated); // ← this should now show clean data
+            if (updated?.invitado == true) {
+                guess();
+            }
             return updated;
         });
 
@@ -107,7 +113,6 @@ const styles = StyleSheet.create({
 
     container: {
         flex: 1,
-        backgroundColor: "#FF8A00",
         padding: 24,
         justifyContent: "center",
     },

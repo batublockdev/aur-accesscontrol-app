@@ -1,35 +1,44 @@
 import { useApp } from '@/app/contextUser';
 import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { Horizon } from "@stellar/stellar-sdk";
+//import * as Clipboard from "expo-clipboard";
+//import * as Sharing from "expo-sharing";
+import Logo from '@/components/loadingLogoAnimation';
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Modal, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
+import SystemError from "./error404";
 const { AddSigner } = require("../self-wallet/wallet");
 
-const server = new Horizon.Server("https://horizon-testnet.stellar.org");
+const server = new Horizon.Server("https://horizon.stellar.org");
 export default function AccountCard({ onBack }) {
     useEffect(() => {
         load();
     }, []);
-    const { keypair } = useApp();
+    const { keypair, invitado } = useApp();
+    const [error404, setError404] = useState(false);
+
     const [loadingAccount, setLoadingAccount] = useState(true);
-    const [Address, setAddress] = useState("");
+    const [Address, setAddress] = useState("GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN");
     const [maxWeight, setMaxWeight] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
     const [phone, setPhone] = useState("");
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState(null); // { success: true/false, message: string }
-    const [AccountNumber, setAccountNumber] = useState("");
+    const [AccountNumber, setAccountNumber] = useState("313......");
     const [guardians, setGuardians] = useState([]);
     const [hasGuardians, setHasGuardians] = useState(false);
     const [privateKeyModal, setPrivateKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     async function load() {
         try {
+            setError404(false)
             setLoadingAccount(true);
 
             const phone = await registerForPushNotificationsAsync();
 
-            const url = `https://inez-appealable-lilly.ngrok-free.dev/user?tokennotification=${encodeURIComponent(phone)}`;
+            const url = `https://aur-api-production.up.railway.app/user?tokennotification=${encodeURIComponent(phone)}`;
             const res = await fetch(url);
             const rows = await res.json();
 
@@ -50,11 +59,10 @@ export default function AccountCard({ onBack }) {
             const guardiansPhoneInfo = await Promise.all(
                 info.activeSigners.map(async (s) => {
                     try {
-                        const url = `https://inez-appealable-lilly.ngrok-free.dev/user?address=${encodeURIComponent(s.key)}`;
+                        const url = `https://aur-api-production.up.railway.app/user?address=${encodeURIComponent(s.key)}`;
                         const res = await fetch(url);
                         const rows = await res.json();
-
-                        return rows?.data?.[0]?.phoneid || s.key;
+                        return rows?.data?.[0]?.name || rows?.data?.[0]?.phoneid || s.key;
                     } catch {
                         return s.key;
                     }
@@ -64,11 +72,23 @@ export default function AccountCard({ onBack }) {
             setGuardians(guardiansPhoneInfo);
 
         } catch (err) {
-            console.error("Error loading account:", err);
+            setError404(true)
+
+            console.log("Error loading account:", err);
         } finally {
             setLoadingAccount(false);
         }
     }
+    const shareOperationAddress = async () => {
+
+        try {
+            await Share.share({
+                message: Address
+            });
+        } catch (error) {
+            console.log(error);
+        }
+    };
     const handleAddGuardian = async () => {
         if (!phone.trim()) {
             Alert.alert("Error", "Por favor ingresa un número de teléfono");
@@ -82,7 +102,7 @@ export default function AccountCard({ onBack }) {
             // Normalize phone (adjust according to your DB format)
             const normalizedPhone = phone.trim().replace(/[\s\-\+]/g, "");
 
-            const url = `https://inez-appealable-lilly.ngrok-free.dev/user?phoneid=${encodeURIComponent(normalizedPhone)}`;
+            const url = `https://aur-api-production.up.railway.app/user?phoneid=${encodeURIComponent(normalizedPhone)}`;
             const res = await fetch(url);
             const rows = await res.json();
 
@@ -94,7 +114,7 @@ export default function AccountCard({ onBack }) {
                 });
                 return;
             }
-            const addressNewGuardian = rows.data[0]?.address;
+            const addressNewGuardian = rows?.data[0]?.secondary_address || rows.data[0]?.address;
 
             const result = await AddSigner(Address, keypair, addressNewGuardian, maxWeight);
             if (!result) {
@@ -106,7 +126,7 @@ export default function AccountCard({ onBack }) {
             }
 
             /*const response = await fetch(
-                "https://inez-appealable-lilly.ngrok-free.dev/add-guardian",
+                "https://aur-api-production.up.railway.app/add-guardian",
                 {
                     method: "POST",
                     headers: {
@@ -165,7 +185,7 @@ export default function AccountCard({ onBack }) {
             const excludedKeys = new Set([
                 sourceAccountId,                // usually the master key
                 keypair.publicKey(),
-                "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY"           // current / logged-in user
+                "GAP6TOTEBNX6JDV7JUYNUD6J4QCYMNL7R6AHZU237UCCTN6WGEKLZCFG"           // current / logged-in user
                 // "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",  // ← add more if needed
             ]);
             // Current total weight possible = sum of all signer weights
@@ -209,79 +229,110 @@ export default function AccountCard({ onBack }) {
             throw err;
         }
     }
+    if (error404) {
+        return <SystemError errorCode={404} onRetry={load} />
+    }
     if (loadingAccount) {
         return (
             <View style={styles.loadingScreen}>
-                <ActivityIndicator size="large" color="#FF8A00" />
-                <Text style={styles.loadingText}>Cargando cuenta...</Text>
+                <View style={styles.logoWrapper}>
+                    <Logo />
+                </View>
             </View>
         );
     }
     return (
         <View style={styles.container}>
+            <View style={styles.accountHeader}>
 
-            <Text style={styles.title}>Mi Cuenta</Text>
+                <TouchableOpacity style={styles.backButton} onPress={onBack}>
+                    <Ionicons name="arrow-back" size={22} color="#fff" />
+                </TouchableOpacity>
 
-            {/* Account Info */}
-            <View style={styles.card}>
+                <Text style={styles.title}>
+                    {invitado ? "Modo invitado" : "Mi Cuenta"}
+                </Text>
+            </View>
+            <View style={styles.accountCard}>
 
-                <View style={styles.row}>
+                <View style={styles.centerInfo}>
                     <Text style={styles.label}>Número</Text>
                     <Text style={styles.value}>{AccountNumber}</Text>
+
+                    <Text style={styles.label}>Dirección</Text>
+                    <Text style={styles.value} numberOfLines={1}>
+                        {Address}
+                    </Text>
                 </View>
 
-                <View style={styles.row}>
-                    <Text style={styles.label}>Dirección</Text>
-                    <Text style={styles.value}>{Address}</Text>
+                <View style={styles.qrContainer}>
+                    <QRCode value={Address} size={120} />
+                </View>
+
+                <View style={styles.actionRow}>
+                    <TouchableOpacity style={styles.iconButton} onPress={() => setPrivateKeyModal(true)}>
+                        <Feather name="key" size={20} color="#fff" />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.iconButton} onPress={shareOperationAddress}>
+                        <Ionicons name="share-outline" size={20} color="#fff" />
+                    </TouchableOpacity>
                 </View>
 
             </View>
+            <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Seguridad</Text>
 
-            {/* Guardians Section */}
-            <Text style={styles.sectionTitle}>Guardianes</Text>
+                <TouchableOpacity
+                    onPress={() => setModalVisible(true)}
+                    disabled={invitado}
+                    style={invitado && { opacity: 0.4 }}
+                >
+                    <Ionicons
+                        name="add-circle"
+                        size={26}
+                        color={invitado ? "#6B6B6B" : "#00E705"}
+                    />
+                </TouchableOpacity>
+            </View>
 
             <View style={styles.card}>
-
                 {hasGuardians ? (
                     guardians.map((g, i) => (
                         <View key={i} style={styles.guardianRow}>
+                            <Ionicons name="shield-checkmark" size={18} color="#00E705" />
                             <Text style={styles.guardianName}>{g}</Text>
                         </View>
                     ))
                 ) : (
-                    <View style={styles.warningBox}>
-                        <Text style={styles.warningText}>
-                            ⚠️ Esta cuenta necesita al menos un guardián para que tengas
-                            control completo y mayor seguridad.
+                    <View style={styles.emptyState}>
+                        <Ionicons name="shield-outline" size={32} color="#6B6B6B" />
+
+                        <Text style={styles.emptyTitle}>
+                            Sin protección
                         </Text>
+
+                        <Text style={styles.emptyText}>
+                            Agrega guardianes para recuperar tu cuenta si pierdes acceso.
+                        </Text>
+
+                        <TouchableOpacity
+                            style={[
+                                styles.primaryBtn,
+                                invitado && { opacity: 0.5 }
+                            ]}
+                            onPress={() => setModalVisible(true)}
+                            disabled={invitado}
+                        >
+                            <Text style={styles.primaryText}>
+                                {invitado ? "Solo disponible con cuenta" : "Agregar guardián"}
+                            </Text>
+                        </TouchableOpacity>
                     </View>
                 )}
-
-                <TouchableOpacity
-                    style={styles.addButton}
-                    onPress={() => setModalVisible(true)}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.addButtonText}>Agregar Guardián</Text>
-                </TouchableOpacity>
-
             </View>
-            <View style={styles.footer}>
-                <TouchableOpacity
-                    style={styles.returnButton}
-                    onPress={onBack}
-                >
-                    <Text style={styles.returnButtonText}>Volver al inicio</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={styles.privateKeyButton}
-                    onPress={() => setPrivateKeyModal(true)}
-                >
-                    <Text style={styles.privateKeyButtonText}>
-                        Mostrar clave privada
-                    </Text>
-                </TouchableOpacity>
-            </View>
+
+
             {/* ──────────────────────────────────────────────── */}
             {/*                   MODAL                          */}
             {/* ──────────────────────────────────────────────── */}
@@ -481,14 +532,14 @@ const styles = StyleSheet.create({
     },
     container: {
         flex: 1,
-        backgroundColor: "#F8F9FB",
-        padding: 20
+        padding: 5
     },
 
     title: {
         fontSize: 20,
         fontWeight: "700",
-        marginBottom: 16
+        marginBottom: 16,
+        marginLeft: 40,
     },
 
     sectionTitle: {
@@ -502,7 +553,7 @@ const styles = StyleSheet.create({
     card: {
         backgroundColor: "#FFF",
         borderRadius: 14,
-        padding: 16,
+        padding: 10,
         shadowColor: "#000",
         shadowOpacity: 0.05,
         shadowRadius: 6,
@@ -648,6 +699,255 @@ const styles = StyleSheet.create({
         color: "white",
         fontWeight: "600",
         fontSize: 16,
+    }, qrContainer: {
+        marginTop: 20,
+        alignItems: "center",
     },
 
+    actionRow: {
+        flexDirection: "row",
+        justifyContent: "center",
+        marginTop: 15,
+        gap: 15,
+    },
+
+    iconButton: {
+        backgroundColor: "#FF8A00",
+        padding: 12,
+        borderRadius: 50,
+    },
+
+    sectionHeader: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginTop: 20,
+    },
+
+    addIconBtn: {
+        padding: 5,
+    },
+
+    guardianRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        paddingVertical: 8,
+    },
+
+    footer: {
+        flexDirection: "row",
+        justifyContent: "space-around",
+        marginTop: 20,
+    },
+
+    footerIcon: {
+        backgroundColor: "#333",
+        padding: 14,
+        borderRadius: 50,
+    },
+    emptyWrapper: {
+        paddingVertical: 10,
+    },
+
+    emptyState: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 25,
+        paddingHorizontal: 15,
+        gap: 10,
+    },
+
+
+
+    emptyText: {
+        fontSize: 13,
+        color: "#aaa",
+        textAlign: "center",
+        lineHeight: 18,
+        maxWidth: 260,
+    },
+
+    primaryAction: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#FF8A00",
+        paddingVertical: 10,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        marginTop: 10,
+    },
+
+    primaryActionText: {
+        color: "#fff",
+        fontWeight: "600",
+    },
+    backButton: {
+        position: "absolute",
+        top: 2,
+        left: 2,
+        zIndex: 10,
+        backgroundColor: "#1E1E1E",
+        padding: 5,
+        borderRadius: 50,
+    },
+    /*-----------*/
+    container: {
+        flex: 1,
+        backgroundColor: "#0B0B0B",
+        paddingHorizontal: 20,
+    },
+
+    loadingScreen: {
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "#0B0B0B",
+    },
+
+    logoWrapper: {
+        transform: [{ scale: 1.2 }],
+    },
+
+    accountHeader: {
+        marginTop: 20,
+        marginBottom: 20,
+    },
+
+    backButton: {
+        marginBottom: 10,
+    },
+
+    title: {
+        color: "#FFFFFF",
+        fontSize: 22,
+        fontWeight: "600",
+    },
+
+    accountCard: {
+        backgroundColor: "#1A1A1A",
+        borderRadius: 20,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+        marginBottom: 24,
+    },
+
+    centerInfo: {
+        alignItems: "center",
+        marginBottom: 14,
+    },
+
+    label: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginTop: 10,
+    },
+
+    value: {
+        color: "#FFFFFF",
+        fontSize: 14,
+        fontWeight: "500",
+    },
+
+    qrContainer: {
+        alignItems: "center",
+        marginVertical: 14,
+    },
+
+    actionRow: {
+        flexDirection: "row",
+        justifyContent: "center",
+        gap: 20,
+        marginTop: 10,
+    },
+
+    iconButton: {
+        backgroundColor: "#2A2A2A",
+        padding: 12,
+        borderRadius: 50,
+    },
+
+    sectionHeader: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 10,
+    },
+
+    sectionTitle: {
+        color: "#FFFFFF",
+        fontSize: 16,
+        fontWeight: "600",
+    },
+
+    card: {
+        backgroundColor: "#1A1A1A",
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+        marginBottom: 20,
+    },
+
+    guardianRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        paddingVertical: 8,
+    },
+
+    guardianName: {
+        color: "#FFFFFF",
+        flex: 1,
+    },
+
+    emptyState: {
+        alignItems: "center",
+        paddingVertical: 20,
+    },
+
+    emptyTitle: {
+        color: "#FFFFFF",
+        fontSize: 16,
+        marginTop: 10,
+    },
+
+    emptyText: {
+        color: "#6B6B6B",
+        textAlign: "center",
+        marginVertical: 10,
+        fontSize: 13,
+    },
+
+    primaryBtn: {
+        backgroundColor: "#00E705",
+        paddingVertical: 12,
+        paddingHorizontal: 20,
+        borderRadius: 24,
+    },
+
+    primaryText: {
+        color: "#0B0B0B",
+        fontWeight: "600",
+    },
+
+    dangerBox: {
+        backgroundColor: "rgba(255,77,77,0.1)",
+        padding: 10,
+        borderRadius: 10,
+        marginBottom: 10,
+    },
+
+    privateKeyBox: {
+        backgroundColor: "#000",
+        padding: 12,
+        borderRadius: 10,
+    },
+
+    privateKeyText: {
+        color: "#00E705",
+        fontSize: 12,
+    },
 });

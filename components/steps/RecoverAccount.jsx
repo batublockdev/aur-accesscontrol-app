@@ -62,24 +62,24 @@ export default function AccountRecoveryStep({ onNext }) {
         <View style={styles.container}>
             {mode === "choose" && (
                 <>
-                    <Text style={styles.title}>Ya tienes cuenta</Text>
+                    <Text style={styles.title}>Recupera tu cuenta</Text>
 
                     <Text style={styles.subtitle}>
-                        ¿Cómo deseas recuperarla?
+                        Elige cómo quieres acceder nuevamente
                     </Text>
 
                     <TouchableOpacity
                         style={styles.optionButton}
                         onPress={() => setMode("secret")}
                     >
-                        <Text style={styles.optionText}>Con mi clave secreta</Text>
+                        <Text style={styles.optionText}>Clave secreta</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.optionButton, styles.optionButtonGuardian]}
+                        style={styles.optionButton}
                         onPress={onRecoverWithGuardian}
                     >
-                        <Text style={styles.optionText}>Con mi guardián</Text>
+                        <Text style={styles.optionText}>Usar guardián</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity style={styles.backLink} onPress={reset}>
@@ -90,21 +90,21 @@ export default function AccountRecoveryStep({ onNext }) {
 
             {mode === "secret" && (
                 <>
-                    <Text style={styles.title}>Recuperar con clave secreta</Text>
+                    <Text style={styles.title}>Clave secreta</Text>
+
                     <Text style={styles.subtitle}>
-                        Ingresa tu clave secreta para recuperar tu cuenta
+                        Ingresa tu clave secreta para recuperar el acceso a tu cuenta.
                     </Text>
 
                     <TextInput
                         style={styles.input}
                         value={secretKey}
                         onChangeText={setSecretKey}
-                        placeholder="Clave secreta (G... o S...)"
-                        placeholderTextColor="rgba(255,255,255,0.5)"
+                        placeholder="Clave secreta (S...)"
+                        placeholderTextColor="#6B6B6B"
                         secureTextEntry
                         autoCapitalize="none"
                         autoCorrect={false}
-                        autoFocus
                     />
 
                     <TouchableOpacity
@@ -126,8 +126,8 @@ export default function AccountRecoveryStep({ onNext }) {
 
             {mode === "loading" && (
                 <View style={styles.centerContent}>
-                    <ActivityIndicator size="large" color="#FF8A00" />
-                    <Text style={styles.loadingText}>Verificando clave...</Text>
+                    <ActivityIndicator size="large" color="#00E705" />
+                    <Text style={styles.loadingText}>Verificando información...</Text>
                 </View>
             )}
 
@@ -139,20 +139,19 @@ export default function AccountRecoveryStep({ onNext }) {
                             isSuccess ? styles.success : styles.error,
                         ]}
                     >
-                        {isSuccess ? "¡Éxito!" : "Error"}
+                        {isSuccess ? "Acceso recuperado" : "Error"}
                     </Text>
 
                     <Text style={styles.resultMessage}>{resultMessage}</Text>
 
-                    {isSuccess ? (
-                        <TouchableOpacity style={styles.button} onPress={() => { /* maybe go to home or next step */ }}>
-                            <Text style={styles.buttonText}>Continuar</Text>
-                        </TouchableOpacity>
-                    ) : (
-                        <TouchableOpacity style={styles.button} onPress={reset}>
-                            <Text style={styles.buttonText}>Intentar de nuevo</Text>
-                        </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                        style={styles.button}
+                        onPress={isSuccess ? onNext : reset}
+                    >
+                        <Text style={styles.buttonText}>
+                            {isSuccess ? "Continuar" : "Intentar de nuevo"}
+                        </Text>
+                    </TouchableOpacity>
                 </>
             )}
         </View>
@@ -161,107 +160,112 @@ export default function AccountRecoveryStep({ onNext }) {
 
 const styles = StyleSheet.create({
     container: {
-        alignItems: "center",
+        flex: 1,
+        backgroundColor: "#0B0B0B",
         paddingHorizontal: 24,
-        width: "100%",
+        justifyContent: "center",
+        paddingBottom: 100,
     },
+
     title: {
+        color: "#FFFFFF",
         fontSize: 26,
-        color: "white",
-        fontWeight: "bold",
+        fontWeight: "600",
+        marginBottom: 10,
+    },
+
+    subtitle: {
+        color: "#A0A0A0",
+        fontSize: 14,
+        marginBottom: 28,
+    },
+
+    input: {
+        height: 56,
+        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
+        paddingHorizontal: 16,
+        color: "#FFFFFF",
+        fontSize: 16,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    button: {
+        backgroundColor: "#00E705",
+        height: 56,
+        borderRadius: 28,
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 16,
+    },
+
+    buttonDisabled: {
+        backgroundColor: "#2A2A2A",
+    },
+
+    buttonText: {
+        color: "#0B0B0B",
+        fontSize: 16,
+        fontWeight: "600",
+    },
+
+    optionButton: {
+        height: 56,
+        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    optionText: {
+        color: "#FFFFFF",
+        fontSize: 15,
+        fontWeight: "500",
+    },
+
+    backLink: {
+        marginTop: 12,
+        alignItems: "center",
+    },
+
+    backText: {
+        color: "#A0A0A0",
+        fontSize: 14,
+    },
+
+    centerContent: {
+        alignItems: "center",
+    },
+
+    loadingText: {
+        marginTop: 12,
+        color: "#A0A0A0",
+    },
+
+    resultTitle: {
+        fontSize: 24,
+        fontWeight: "600",
         marginBottom: 12,
         textAlign: "center",
     },
-    subtitle: {
-        color: "rgba(255,255,255,0.85)",
-        fontSize: 16,
-        textAlign: "center",
-        marginBottom: 32,
-        lineHeight: 22,
-    },
-    optionButton: {
-        backgroundColor: "rgba(255,255,255,0.12)",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.3)",
-        borderRadius: 16,
-        paddingVertical: 20,
-        paddingHorizontal: 24,
-        width: "100%",
-        alignItems: "center",
-        marginBottom: 16,
-    },
-    optionButtonGuardian: {
-        backgroundColor: "rgba(108,99,255,0.18)",
-        borderColor: "#6C63FF",
-    },
-    optionText: {
-        color: "white",
-        fontSize: 18,
-        fontWeight: "600",
-    },
-    input: {
-        backgroundColor: "rgba(255,255,255,0.1)",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.3)",
-        borderRadius: 12,
-        padding: 16,
-        color: "white",
-        fontSize: 16,
-        width: "100%",
-        marginBottom: 24,
-    },
-    button: {
-        backgroundColor: "#FF8A00", // ← your orange accent
-        paddingVertical: 16,
-        paddingHorizontal: 40,
-        borderRadius: 12,
-        alignItems: "center",
-        width: "100%",
-        marginBottom: 16,
-    },
-    buttonDisabled: {
-        opacity: 0.5,
-    },
-    buttonText: {
-        color: "white",
-        fontSize: 16,
-        fontWeight: "bold",
-    },
-    backLink: {
-        marginTop: 16,
-    },
-    backText: {
-        color: "rgba(255,255,255,0.7)",
-        fontSize: 15,
-        textDecorationLine: "underline",
-    },
-    centerContent: {
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 200,
-    },
-    loadingText: {
-        color: "white",
-        marginTop: 20,
-        fontSize: 16,
-    },
-    resultTitle: {
-        fontSize: 28,
-        fontWeight: "bold",
-        marginBottom: 16,
-        textAlign: "center",
-    },
+
     success: {
-        color: "#4CAF50",
+        color: "#00E705",
     },
+
     error: {
-        color: "#FF6B6B",
+        color: "#FF4D4D",
     },
+
     resultMessage: {
-        color: "white",
-        fontSize: 16,
+        color: "#A0A0A0",
+        fontSize: 14,
         textAlign: "center",
-        marginBottom: 32,
-        lineHeight: 24,
+        marginBottom: 24,
     },
 });

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 export default function PinCodeInput({
     length = 4,
     mode = "verify",
@@ -30,129 +30,141 @@ export default function PinCodeInput({
         }
     }, [value]);
 
+    const inputRef = useRef(null);
+    useEffect(() => {
+        const timeout = setTimeout(() => {
+            inputRef.current?.focus();
+        }, 150);
 
-
+        return () => clearTimeout(timeout);
+    }, []);
     const remove = () => {
         setValue(prev => prev.slice(0, -1));
         clearExternalError?.();
     };
 
     return (
-        <View style={styles.container}>
-            <Text style={styles.title}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-            <View style={styles.codeRow}>
-                {Array.from({ length }).map((_, i) => {
-                    const isActive = value.length === i;
-                    const isFilled = value[i];
+        <TouchableOpacity
+            activeOpacity={1}
+            style={{ flex: 1 }}
+            onPress={() => inputRef.current?.focus()}
+        >
+            <View style={styles.container}>
+                <Text style={styles.title}>{title}</Text>
 
-                    return (
-                        <View
-                            key={i}
-                            style={[
-                                styles.codeBox,
-                                isActive && styles.codeBoxActive,
-                                isFilled && styles.codeBoxFilled
-                            ]}
-                        >
-                            <Text style={styles.codeText}>
-                                {isFilled ? "•" : ""}
-                            </Text>
-                        </View>
-                    );
-                })}
+                {subtitle ? (
+                    <Text style={styles.subtitle}>{subtitle}</Text>
+                ) : null}
+                <View style={styles.codeRow}>
+                    {Array.from({ length }).map((_, i) => {
+                        const isActive = value.length === i;
+                        const isFilled = value[i];
+
+                        return (
+                            <View
+                                key={i}
+                                style={[
+                                    styles.codeBox,
+                                    isActive && styles.codeBoxActive,
+                                    isFilled && styles.codeBoxFilled
+                                ]}
+                            >
+                                <Text style={styles.codeText}>
+                                    {isFilled ? "•" : ""}
+                                </Text>
+                            </View>
+                        );
+                    })}
+                </View>
+
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                <TextInput ref={inputRef}
+                    value={value}
+                    onChangeText={(text) => {
+                        const cleaned = text.replace(/[^0-9]/g, "");
+                        if (cleaned.length <= length) {
+                            setValue(cleaned);
+                            setInternalError("");
+                            clearExternalError?.();
+                        }
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={length}
+                    autoFocus
+                    style={styles.hiddenInput}
+                />
             </View>
+        </TouchableOpacity>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <TextInput
-                value={value}
-                onChangeText={(text) => {
-                    const cleaned = text.replace(/[^0-9]/g, "");
-                    if (cleaned.length <= length) {
-                        setValue(cleaned);
-                        setInternalError("");
-                        clearExternalError?.();
-                    }
-                }}
-
-                keyboardType="number-pad"
-                maxLength={length}
-                autoFocus
-                style={styles.hiddenInput}
-            />
-
-        </View>
     );
 }
 
-const ORANGE = "#FF8A00";
-
 const styles = StyleSheet.create({
     container: {
-        alignItems: "center",
-        width: "100%",
-        paddingTop: 20,
-
+        flex: 1,
+        backgroundColor: "#0B0B0B",
+        paddingHorizontal: 24,
+        justifyContent: "center",
+        paddingBottom: 100,
     },
 
     title: {
-        color: "white",
+        color: "#FFFFFF",
         fontSize: 26,
-        fontWeight: "500",
-        marginBottom: 8,
-        letterSpacing: 0.5,
+        fontWeight: "600",
+        marginBottom: 10,
+        textAlign: "center",
     },
 
     subtitle: {
-        color: "rgba(255,255,255,0.85)",
-        marginBottom: 30,
+        color: "#A0A0A0",
+        fontSize: 14,
         textAlign: "center",
-        fontSize: 15,
-        paddingHorizontal: 20,
+        marginBottom: 30,
     },
 
     codeRow: {
-
         flexDirection: "row",
-        gap: 16,
-        marginBottom: 100,
+        justifyContent: "space-between",
+        marginBottom: 20,
     },
 
     codeBox: {
-        width: 64,
-        height: 64,
-        borderRadius: 18,
-        backgroundColor: "rgba(255,255,255,0.18)",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.4)",
+        width: 50,
+        height: 60,
+        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
         justifyContent: "center",
         alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
     },
 
     codeBoxActive: {
-        backgroundColor: "rgba(255,255,255,0.35)",
-        borderColor: "white",
-        transform: [{ scale: 1.05 }],
+        borderColor: "#00E705",
     },
 
     codeBoxFilled: {
-        borderColor: "white",
+        borderColor: "#00E705",
     },
 
     codeText: {
-        color: "white",
-        fontSize: 32,
-        fontWeight: "400",
+        color: "#FFFFFF",
+        fontSize: 22,
+        fontWeight: "600",
     },
 
     error: {
-        color: "#FFD6D6",
-        marginBottom: 12,
-        fontSize: 14,
+        color: "#FF4D4D",
+        textAlign: "center",
+        marginBottom: 10,
     },
 
     hiddenInput: {
         position: "absolute",
-        opacity: 0,
-    },
+        width: "100%",
+        height: "100%",
+        opacity: 0.01, // 👈 NOT 0
+    }
 });

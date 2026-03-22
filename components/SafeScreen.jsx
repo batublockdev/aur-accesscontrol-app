@@ -12,7 +12,7 @@ const SafeScreen = ({ children }) => {
                 paddingTop: insets.top,
                 paddingLeft: insets.left,
                 paddingRight: insets.right,
-                backgroundColor: "#FF8A00",
+                backgroundColor: "#0B0B0B",
                 alignItems: "center", // center on iPad
             }}
         >

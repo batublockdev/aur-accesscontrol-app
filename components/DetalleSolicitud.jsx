@@ -1,9 +1,10 @@
 import { useApp } from '@/app/contextUser';
+import { horizonErrorMessages } from "@/components/error";
 import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { StrKey } from "@stellar/stellar-sdk";
-
-import { useState } from "react";
+import { Networks, StrKey } from "@stellar/stellar-sdk";
+import * as Linking from "expo-linking";
+import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
     ScrollView,
@@ -18,7 +19,7 @@ import { parseXdrToSolicitudes } from "../utils/decoder";
 /* ───────── Descripción simple ───────── */
 
 const serverhorizon = new StellarSdk.Horizon.Server(
-    "https://horizon-testnet.stellar.org",
+    "https://horizon.stellar.org",
 );
 function short(address) {
     if (!address) return "";
@@ -59,6 +60,84 @@ Este activo no es XLM y su emisor puede tener control sobre él.
                     <Text style={styles.warning}>Importante:</Text> este activo{" "}
                     <Text style={styles.bold}>no es XLM</Text> y su emisor puede
                     tener <Text style={styles.bold}>control sobre él</Text>.
+                </Text>
+            );
+        }
+        case "PATH_PAYMENT_STRICT_SEND": {
+            const spokenText = `
+Esta aplicación quiere enviar ${solicitud.sendAmount} ${solicitud.sendAsset}.
+Los fondos serán convertidos a ${solicitud.destAsset} y enviados a ${solicitud.destination}.
+El receptor recibirá al menos ${solicitud.destMin} ${solicitud.destAsset}.
+La operación puede usar activos intermedios para completar el intercambio.
+    `;
+
+            return (
+                <Text
+                    style={styles.paragraph}
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLabel={spokenText}
+                >
+                    Esta aplicación quiere{" "}
+                    <Text style={styles.bold}>enviar un pago con conversión</Text>.
+                    {"\n\n"}
+                    Se enviarán{" "}
+                    <Text style={styles.bold}>
+                        {solicitud.sendAmount} {solicitud.sendAsset}
+                    </Text>{" "}
+                    desde tu cuenta.
+                    {"\n\n"}
+                    Los fondos serán convertidos a{" "}
+                    <Text style={styles.bold}>
+                        {solicitud.destAsset}
+                    </Text>{" "}
+                    y enviados a{" "}
+                    <Text style={styles.bold}>
+                        {solicitud.destination}
+                    </Text>.
+                    {"\n\n"}
+                    El destinatario recibirá al menos{" "}
+                    <Text style={styles.bold}>
+                        {solicitud.destMin} {solicitud.destAsset}
+                    </Text>.
+                    {"\n\n"}
+                    <Text style={styles.warning}>Importante:</Text> esta operación puede
+                    usar <Text style={styles.bold}>activos intermedios</Text> para
+                    completar el intercambio en la red.
+                </Text>
+            );
+        }
+        case "CREATE_ACCOUNT": {
+            const spokenText = `
+Esta aplicación quiere crear una nueva cuenta en la red Stellar.
+La cuenta que se creará es ${solicitud.destination}.
+Se enviarán ${solicitud.amount} XLM para activarla.
+Crear una cuenta requiere un balance mínimo en Stellar.
+    `;
+
+            return (
+                <Text
+                    style={styles.paragraph}
+                    accessible
+                    accessibilityRole="text"
+                    accessibilityLabel={spokenText}
+                >
+                    Esta aplicación quiere{" "}
+                    <Text style={styles.bold}>crear una nueva cuenta</Text> en la red
+                    Stellar.
+                    {"\n\n"}
+                    La nueva cuenta será{" "}
+                    <Text style={styles.bold}>{solicitud.destination}</Text>.
+                    {"\n\n"}
+                    Para activarla se enviarán{" "}
+                    <Text style={styles.bold}>
+                        {solicitud.amount} XLM
+                    </Text>.
+                    {"\n\n"}
+                    <Text style={styles.warning}>Importante:</Text> crear una cuenta en
+                    Stellar requiere un{" "}
+                    <Text style={styles.bold}>balance mínimo</Text> para que la cuenta
+                    exista en la red.
                 </Text>
             );
         }
@@ -120,13 +199,12 @@ Esto significa que esta cuenta tendrá  control compartido.
         }
 
         case "PAYMENT": {
-
             const spokenText = `
 La aplicación ${solicitud.dapp} solicita tu firma para autorizar un pago.
 Si apruebas, se enviarán ${solicitud.amount} ${solicitud.assetCode} desde tu cuenta a otra cuenta en la red Stellar.
 Esta herramienta solo firma la operación.
 Después de firmar, la transacción será enviada a la red y no se puede deshacer.
-            `;
+    `;
 
             return (
                 <View
@@ -134,6 +212,27 @@ Después de firmar, la transacción será enviada a la red y no se puede deshace
                     accessibilityRole="text"
                     accessibilityLabel={spokenText}
                 >
+                    {/* 🔹 QUICK SUMMARY (scan fast) */}
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Acción</Text>
+                        <Text style={styles.sectionValue}>
+                            Enviar{" "}
+                            <Text style={styles.highlight}>
+                                {solicitud.amount} {solicitud.assetCode}
+                            </Text>
+                        </Text>
+                    </View>
+
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Destino</Text>
+                        <Text style={styles.sectionValue}>
+                            {short(solicitud.destination)}
+                        </Text>
+                    </View>
+
+
+
+                    {/* 🔹 FULL EXPLANATION (your original content) */}
                     <Text style={styles.paragraph}>
                         La aplicación{" "}
                         <Text style={styles.bold}>{solicitud.dapp}</Text>{" "}
@@ -147,7 +246,7 @@ Después de firmar, la transacción será enviada a la red y no se puede deshace
                         <Text style={styles.bold}>
                             {solicitud.amount} {solicitud.assetCode}
                         </Text>{" "}
-                        desde tu cuenta a otra cuenta.
+                        desde tu cuenta a otra cuenta en la red.
                     </Text>
 
                     <Text style={styles.paragraph}>
@@ -158,10 +257,14 @@ Después de firmar, la transacción será enviada a la red y no se puede deshace
                         y no controla tus fondos.
                     </Text>
 
-                    <Text style={styles.warning}>
-                        Importante: después de firmar, la transacción{" "}
-                        <Text style={styles.bold}>no se puede deshacer</Text>.
-                    </Text>
+                    {/* 🔹 WARNING (visually strong) */}
+                    <View style={styles.warningBox}>
+                        <Text style={styles.warning}>
+                            Después de firmar, la transacción{" "}
+                            <Text style={styles.bold}>no se puede deshacer</Text> y será
+                            enviada a la red Stellar.
+                        </Text>
+                    </View>
                 </View>
             );
         }
@@ -208,6 +311,12 @@ Aprueba solo si confías en esta aplicación.
 /* ───────── Main component ───────── */
 
 export default function DetalleSolicitud({ data, onBack }) {
+    const [status, setStatus] = useState("idle");
+    // idle | loading | success | error
+    const [txHashX, setTxHash] = useState(null);
+    const [linktxHash, setlinkTxHash] = useState(null);
+
+    const [error, setError] = useState(null);
     const getRequiredSignaturesInfo = async () => {
         try {
             const sourceAccountId = solicitud.sourceAccount;
@@ -265,31 +374,41 @@ export default function DetalleSolicitud({ data, onBack }) {
         }
     }
     console.log("DetalleSolicitud received data:", data);
-    const reject = () => {
-        setStatus("rejected");
-        onBack();
-    };
+
     const realData = data?.data ?? data;
 
     console.log("DetalleSolicitud received data:", realData);
-
+    /*if (realData.status == "SUCCESS") {
+        setStatus("success");
+        setlinkTxHash(`https://stellar.expert/explorer/public/tx/${realData.tx_hash}`);
+    }
+    if (realData.status == "REJECTED") {
+        setStatus("rejected");
+    }*/
     const solicitud = parseXdrToSolicitudes(
         realData.xdr,
-        StellarSdk.Networks.TESTNET,
+        StellarSdk.Networks.PUBLIC,
         realData.id,
         realData.status,
-        realData.date_created
+        realData.date_created,
+        realData.hash
     )[0];
 
-    const [status, setStatus] = useState("idle");
-    // idle | loading | success | error
-    const [txHashX, setTxHash] = useState(null);
-    const [linktxHash, setlinkTxHash] = useState(null);
+    useEffect(() => {
+        if (realData.status == "SUCCESS") {
+            setStatus("success");
+            setlinkTxHash(`https://stellar.expert/explorer/public/tx/${solicitud.tx_hash}`);
+            console.log("ccc", solicitud)
+        }
+        if (realData.status == "REJECTED") {
+            setStatus("rejected");
+        }
+    }, []);
 
-    const [error, setError] = useState(null);
-    const { keypair } = useApp();
+
+    const { keypair, invitado } = useApp();
     const shareOperationLink = async () => {
-        const link = `https://stellar.expert/explorer/testnet/tx/${txHashX}`;
+        const link = `https://stellar.expert/explorer/public/tx/${txHashX}`;
 
         try {
             await Share.share({
@@ -304,7 +423,7 @@ export default function DetalleSolicitud({ data, onBack }) {
         try {
 
             const response = await fetch(
-                `https://inez-appealable-lilly.ngrok-free.dev/transactions/${id}`,
+                `https://aur-api-production.up.railway.app/transactions/${id}`,
                 {
                     method: "PUT",
                     headers: {
@@ -332,15 +451,18 @@ export default function DetalleSolicitud({ data, onBack }) {
             console.error("Update error:", error);
         }
     };
-    const savedb = async (txHash) => {
+    const savedb = async (txHash, success) => {
         let confirmUrl;
         const pushToken = await registerForPushNotificationsAsync();
 
 
-        if (solicitud.type === "PAYMENT") {
-            confirmUrl = "https://inez-appealable-lilly.ngrok-free.dev/confirm-payment";
+        if (solicitud.type === "PAYMENT" || success == false) {
+            confirmUrl = "https://aur-api-production.up.railway.app/confirm-payment";
+        } else if (solicitud.type === "CREATE_ACCOUNT") {
+            confirmUrl = "https://aur-api-production.up.railway.app/confirm-creation";
+
         } else {
-            confirmUrl = "https://inez-appealable-lilly.ngrok-free.dev/confirm-transation";
+            confirmUrl = "https://aur-api-production.up.railway.app/confirm-transation";
         }
         // ── IMPORTANT ── Notify your backend that creation succeeded
         try {
@@ -357,7 +479,8 @@ export default function DetalleSolicitud({ data, onBack }) {
                     to: solicitud.destination,
                     from: solicitud.sourceAccount,
                     token: pushToken,
-                    success: true,
+                    success: success,
+                    id: solicitud.id
 
                 }),
             });
@@ -375,15 +498,34 @@ export default function DetalleSolicitud({ data, onBack }) {
         }
 
     }
+    const TxReject = async () => {
+        try {
+            setStatus("loading");
+            setError(null);
+
+            await savedb("x", false);
+            onBack();
+        } catch (err) {
+            setStatus("error");
+            setError(err.message || "Intentalo de nuevo");
+        }
+    };
     const accept = async () => {
         try {
             setStatus("loading");
             setError(null);
 
             // Re-build the transaction object from XDR
-            const tx = new StellarSdk.Transaction(
+            console.log("Solicitud xdr", solicitud.xdr);
+            const cleanXdr = solicitud.xdr.trim().replace(/\s/g, "");
+
+            /*const tx = new StellarSdk.Transaction(
                 solicitud.xdr,
-                StellarSdk.Networks.TESTNET
+                Networks.PUBLIC
+            );*/
+            const tx = StellarSdk.TransactionBuilder.fromXDR(
+                solicitud.xdr,
+                Networks.PUBLIC
             );
 
             // Sign with the user's keypair
@@ -444,10 +586,10 @@ export default function DetalleSolicitud({ data, onBack }) {
                 const pushToken = await registerForPushNotificationsAsync();
 
                 setTxHash(txHash);
-                setlinkTxHash(`https://stellar.expert/explorer/testnet/tx/${txHash}`);
+                setlinkTxHash(`https://stellar.expert/explorer/public/tx/${txHash}`);
 
                 setStatus("success");
-                await savedb(txHash);
+                await savedb(txHash, true);
 
             } else {
                 console.log("Missing signatures");
@@ -469,9 +611,15 @@ export default function DetalleSolicitud({ data, onBack }) {
 
             const horizonError = err?.response?.data?.extras;
             if (horizonError) {
+                const code = horizonError.result_codes.transaction;
+
+                const message =
+                    horizonErrorMessages[code] ||
+                    "⚠️ Ocurrió un error inesperado.";
+
+                setError(message);
                 console.error("Horizon result codes:", horizonError.result_codes);
                 console.error("Result XDR:", horizonError.result_xdr);
-                setError(`Error en Horizon: ${horizonError.result_codes?.transaction || "desconocido"}`);
             } else {
                 setError(err.message || "No se pudo enviar la transacción");
             }
@@ -479,47 +627,100 @@ export default function DetalleSolicitud({ data, onBack }) {
         }
     };
     if (status === "success") {
+        const openExplorer = () => {
+            if (!linktxHash) return;
+
+            const url = linktxHash;
+            Linking.openURL(url);
+        };
+
         return (
-            <View style={styles.successContainer}>
+            <View style={styles.stateContainer}>
 
-                {/* Icono de éxito */}
-                <View style={styles.successIcon}>
-                    <Text style={{ color: "#fff", fontSize: 28 }}>✓</Text>
+                <View style={[styles.iconCircle, styles.successCircle]}>
+                    <Text style={styles.iconText}>✓</Text>
                 </View>
 
-
-
-                {/* Título */}
-                <Text style={styles.successTitle}>
-                    Operación firmada y enviada
+                <Text style={styles.stateTitle}>
+                    Operación enviada
                 </Text>
 
-                {/* Subtítulo */}
-                <Text style={styles.successSubtitle}>
-                    La operación fue firmada correctamente y enviada a la red de Stellar.
+                <Text style={styles.stateSubtitle}>
+                    La operación fue firmada y enviada correctamente a la red.
                 </Text>
 
-                {/* Tarjeta de detalles */}
-                <View style={styles.detailsCard}>
-                    <DetailRow label="Operación" value={solicitud.title} />
-                    <DetailRow label="Activo" value={solicitud.assetCode || "XLM"} />
-                    <DetailRow label="Desde" value={short(solicitud.sourceAccount)} />
-                </View>
+                {/* 🔗 VIEW ON EXPLORER */}
+                {solicitud?.tx_hash && (
+                    <TouchableOpacity
+                        style={styles.outlineBtn}
+                        onPress={openExplorer}
+                    >
+                        <Text style={styles.outlineText}>
+                            Ver en el explorador
+                        </Text>
+                    </TouchableOpacity>
+                )}
 
-                {/* Compartir operación */}
+                {/* SHARE */}
                 <TouchableOpacity
                     style={styles.secondaryBtn}
-                    onPress={() => shareOperationLink()}
+                    onPress={shareOperationLink}
                 >
-                    <Text style={styles.secondaryText}>Compartir enlace de la operación</Text>
+                    <Text style={styles.secondaryText}>
+                        Compartir operación
+                    </Text>
                 </TouchableOpacity>
 
-                {/* Acción principal */}
+                {/* BACK */}
                 <TouchableOpacity
                     style={styles.primaryBtn}
-                    onPress={() => onBack()}
+                    onPress={onBack}
                 >
-                    <Text style={styles.primaryText}>Volver a solicitudes</Text>
+                    <Text style={styles.primaryText}>Volver</Text>
+                </TouchableOpacity>
+
+            </View>
+        );
+    }
+    if (status === "rejected") {
+        return (
+            <View style={styles.stateContainer}>
+
+                {/* ICON */}
+                <View style={[styles.iconCircle, styles.errorCircle]}>
+                    <Text style={styles.iconText}>✕</Text>
+                </View>
+
+                {/* TITLE */}
+                <Text style={styles.stateTitle}>
+                    Operación rechazada
+                </Text>
+
+                {/* MESSAGE */}
+                <Text style={styles.stateSubtitle}>
+                    La operación no fue firmada ni enviada a la red.
+                </Text>
+
+
+
+                {/* OPTIONAL REASON */}
+                {solicitud?.reason && (
+                    <View style={styles.reasonBox}>
+                        <Text style={styles.reasonLabel}>Motivo:</Text>
+                        <Text style={styles.reasonText}>
+                            {solicitud.reason}
+                        </Text>
+                    </View>
+                )}
+
+
+                <TouchableOpacity
+                    style={styles.primaryBtn}
+                    onPress={onBack}
+                >
+                    <Text style={styles.primaryText}>
+                        Volver
+                    </Text>
                 </TouchableOpacity>
 
             </View>
@@ -527,32 +728,32 @@ export default function DetalleSolicitud({ data, onBack }) {
     }
     if (status === "waiting_signatures") {
         return (
-            <View style={styles.centered}>
+            <View style={styles.stateContainer}>
 
-                <View style={styles.pendingIcon}>
-                    <Text style={styles.pendingEmoji}>🕒</Text>
+                <View style={[styles.iconCircle, styles.pendingCircle]}>
+                    <Text style={styles.iconText}>⏳</Text>
                 </View>
 
-                <Text style={styles.pendingTitle}>
-                    Transacción firmada
+                <Text style={styles.stateTitle}>
+                    Firma registrada
                 </Text>
 
-                <View style={styles.pendingCard}>
-                    <Text style={styles.pendingText}>
+                <View style={styles.card}>
+                    <Text style={styles.paragraph}>
                         Tu firma fue registrada correctamente.
                     </Text>
 
-                    <Text style={styles.pendingText}>
-                        Espera a que los otros miembros del grupo también firmen
-                        para poder ejecutar la operación.
+                    <Text style={styles.paragraph}>
+                        Espera a que los demás firmantes aprueben la operación.
                     </Text>
                 </View>
 
                 <TouchableOpacity
                     style={styles.primaryBtn}
-                    onPress={() => setStatus("idle")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cerrar mensaje"
+                    onPress={() => {
+                        setStatus("idle");
+                        onBack();
+                    }}
                 >
                     <Text style={styles.primaryText}>Entendido</Text>
                 </TouchableOpacity>
@@ -562,29 +763,25 @@ export default function DetalleSolicitud({ data, onBack }) {
     }
     if (status === "error") {
         return (
-            <View style={styles.centered}>
+            <View style={styles.stateContainer}>
 
-                <View style={styles.errorIcon}>
-                    <Text style={styles.errorEmoji}>⚠️</Text>
+                <View style={[styles.iconCircle, styles.errorCircle]}>
+                    <Text style={styles.iconText}>!</Text>
                 </View>
 
-                <Text style={styles.errorTitle}>
-                    No se pudo enviar la operación
+                <Text style={styles.stateTitle}>
+                    No se pudo completar
                 </Text>
 
                 <View style={styles.errorCard}>
-                    <Text style={styles.errorText}>
-                        {error}
-                    </Text>
+                    <Text style={styles.errorText}>{error}</Text>
                 </View>
 
                 <TouchableOpacity
                     style={styles.primaryBtn}
                     onPress={() => setStatus("idle")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cerrar error"
                 >
-                    <Text style={styles.primaryText}>Entendido</Text>
+                    <Text style={styles.primaryText}>Intentar de nuevo</Text>
                 </TouchableOpacity>
 
             </View>
@@ -596,88 +793,85 @@ export default function DetalleSolicitud({ data, onBack }) {
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity
-                    onPress={onBack}
-                    accessibilityRole="button"
-                    accessibilityLabel="Volver"
-                    accessibilityHint="Regresa a la pantalla anterior"
-                >
+                <TouchableOpacity onPress={onBack}>
                     <Text style={styles.back}>←</Text>
                 </TouchableOpacity>
 
                 <Text style={styles.headerTitle}>
-                    Detalles de la solicitud
+                    Confirmar operación
                 </Text>
+
                 <View style={{ width: 24 }} />
             </View>
 
-            <ScrollView
-                accessible
-                accessibilityLabel="Pantalla de firma de operación"
-                accessibilityHint="Muestra los detalles de la operación a firmar"
-                contentContainerStyle={styles.content}>
-                <Text style={styles.sectionTitle}>Solicitud</Text>
+            <ScrollView contentContainerStyle={styles.content}>
+
+                {/* 🧠 GUEST EXPLANATION */}
+                {invitado && (
+                    <View style={styles.guestBox}>
+                        <Text style={styles.guestTitle}>
+                            🔍 Modo invitado
+                        </Text>
+
+                        <Text style={styles.guestText}>
+                            Aquí normalmente podrías{" "}
+                            <Text style={styles.bold}>aprobar o rechazar</Text> una operación.
+                        </Text>
+
+                        <Text style={styles.guestText}>
+                            Al aprobar, estarías dando tu{" "}
+                            <Text style={styles.bold}>firma</Text> para ejecutar la acción en la red.
+                        </Text>
+
+                        <Text style={styles.guestHint}>
+                            👉 En modo invitado no puedes firmar, esto es solo una demostración.
+                        </Text>
+                    </View>
+                )}
+
+                <Text style={styles.sectionTitle}>Resumen</Text>
 
                 <View style={styles.card}>
                     <DescripcionSimple solicitud={solicitud} />
-                    <Text style={styles.sectionTitle}>
-                        Detalles de la operación
-                    </Text>
-
-                    <View style={styles.card}>
-                        <Row
-                            label="Cuenta destino"
-                            value={short(solicitud.destination)}
-                        />
-
-                        <Divider />
-
-                        <Row
-                            label="Activo"
-                            value={solicitud.assetCode}
-                        />
-
-                        <Divider />
-
-                        <Row
-                            label="Cantidad"
-                            value={`${solicitud.amount} ${solicitud.assetCode}`}
-                        />
-                    </View>
                 </View>
+
             </ScrollView>
 
-            {/* Footer actions */}
+            {/* Footer */}
             <View style={styles.footer}>
+
                 <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Aprobar y firmar operación"
-                    accessibilityHint="Firmará la transacción y la enviará a la red Stellar"
                     style={[
                         styles.primaryBtn,
-                        status === "loading" && { opacity: 0.6 },
+                        (status === "loading" || invitado) && { opacity: 0.5 }
                     ]}
-                    disabled={status === "loading"}
+                    disabled={status === "loading" || invitado}
                     onPress={accept}
                 >
                     {status === "loading" ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color="#0B0B0B" />
                     ) : (
-                        <Text style={styles.primaryText}>Aprobar</Text>
+                        <Text style={styles.primaryText}>
+                            {invitado ? "Aprobar (deshabilitado)" : "Aprobar"}
+                        </Text>
                     )}
                 </TouchableOpacity>
 
-
                 <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancelar solicitud"
-                    accessibilityHint="Rechaza la operación"
-                    style={styles.secondaryBtn}
-                    onPress={onBack}
+                    style={[
+                        styles.secondaryBtn,
+                        invitado && { opacity: 0.5 }
+                    ]}
+                    disabled={invitado}
+                    onPress={TxReject}
                 >
-                    <Text style={styles.secondaryText}>Cancelar</Text>
+                    <Text style={styles.secondaryText}>
+                        {invitado ? "Rechazar (deshabilitado)" : "Rechazar"}
+                    </Text>
                 </TouchableOpacity>
+
             </View>
+
         </View>
     );
 }
@@ -712,325 +906,258 @@ function DetailRow({ label, value }) {
 
 /* ───────── Styles ───────── */
 
-const ORANGE = "#FF8A00";
-const ORANGE_LIGHT = "#FFF3E6";
-const BORDER = "#ECECEC";
-const TEXT = "#222";
-const SUBTEXT = "#666";
 
 const styles = StyleSheet.create({
-    /* PENDING SIGNATURES */
-
-    pendingIcon: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        backgroundColor: ORANGE_LIGHT,
-        justifyContent: "center",
-        alignItems: "center",
-        marginBottom: 18,
-    },
-
-    pendingEmoji: {
-        fontSize: 32,
-    },
-
-    pendingTitle: {
-        fontSize: 20,
-        fontWeight: "700",
-        color: TEXT,
-        textAlign: "center",
-        marginBottom: 14,
-    },
-
-    pendingCard: {
-        width: "100%",
-        backgroundColor: "#FFF",
-        borderRadius: 14,
-        padding: 18,
-        marginBottom: 24,
-        borderWidth: 1,
-        borderColor: BORDER,
-    },
-
-    pendingText: {
-        fontSize: 14,
-        lineHeight: 22,
-        color: SUBTEXT,
-        textAlign: "center",
-        marginBottom: 6,
-    },
-    /* ERROR SCREEN */
-
-    centered: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 28,
-        backgroundColor: "#F8F9FB",
-    },
-
-    errorIcon: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        backgroundColor: "#FFE9E9",
-        justifyContent: "center",
-        alignItems: "center",
-        marginBottom: 18,
-    },
-
-    errorEmoji: {
-        fontSize: 32,
-    },
-
-    errorTitle: {
-        fontSize: 20,
-        fontWeight: "700",
-        color: TEXT,
-        textAlign: "center",
-        marginBottom: 14,
-    },
-
-    errorCard: {
-        width: "100%",
-        backgroundColor: "#FFF",
-        borderRadius: 14,
-        padding: 18,
-        marginBottom: 24,
-        borderWidth: 1,
-        borderColor: "#F2D6D6",
-    },
-
-    errorText: {
-        fontSize: 14,
-        lineHeight: 22,
-        color: SUBTEXT,
-        textAlign: "center",
-    },
-
-    /* CONTAINER */
-
     container: {
         flex: 1,
-        backgroundColor: "#F8F9FB",
+        backgroundColor: "#0B0B0B",
+    },
+    guestBox: {
+        backgroundColor: "rgba(0,231,5,0.06)",
+        borderRadius: 12,
+        padding: 12,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "rgba(0,231,5,0.15)",
     },
 
-    content: {
-        padding: 20,
-    },
-
-    /* HEADER */
-
-    header: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: 20,
-        paddingVertical: 16,
-        backgroundColor: "#FFF",
-        borderBottomWidth: 1,
-        borderBottomColor: BORDER,
-    },
-
-    back: {
-        fontSize: 20,
-        marginRight: 12,
-    },
-
-    headerTitle: {
-        flex: 1,
-        textAlign: "center",
-        fontSize: 18,
-        fontWeight: "600",
-        color: TEXT,
-    },
-
-    /* SECTION */
-
-    sectionTitle: {
+    guestTitle: {
+        color: "#00E705",
         fontSize: 13,
         fontWeight: "600",
-        color: SUBTEXT,
-        marginBottom: 10,
-        textTransform: "uppercase",
-        letterSpacing: 0.5,
+        marginBottom: 6,
     },
 
-    /* CARD */
-
-    card: {
-        backgroundColor: "#FFF",
-        borderRadius: 16,
-        paddingHorizontal: 18,
-        paddingVertical: 6,
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-        elevation: 2,
+    guestText: {
+        color: "#A0A0A0",
+        fontSize: 13,
+        marginBottom: 4,
+        lineHeight: 18,
     },
 
-    row: {
-        paddingVertical: 14,
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
+    guestHint: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginTop: 4,
     },
-
-    rowLabel: {
-        fontSize: 14,
-        color: SUBTEXT,
-    },
-
-    rowValue: {
-        fontSize: 14,
-        fontWeight: "600",
-        color: TEXT,
-        textAlign: "right",
-        flex: 1,
-    },
-
-    divider: {
-        height: 1,
-        backgroundColor: BORDER,
-    },
-
-    /* FOOTER */
-
-    footer: {
-        padding: 20,
-        gap: 12,
-    },
-
-    /* BUTTONS */
-
-    primaryBtn: {
-        backgroundColor: ORANGE,
-        paddingVertical: 15,
-        borderRadius: 14,
-        alignItems: "center",
-    },
-
-    primaryText: {
-        color: "#FFF",
-        fontWeight: "600",
-        fontSize: 16,
-    },
-
-    secondaryBtn: {
-        borderWidth: 1,
-        borderColor: ORANGE,
-        paddingVertical: 15,
-        borderRadius: 14,
-        alignItems: "center",
-    },
-
-    secondaryText: {
-        color: ORANGE,
-        fontWeight: "600",
-        fontSize: 15,
-    },
-
-    linkBtn: {
-        paddingVertical: 12,
-    },
-
-    linkText: {
-        color: ORANGE,
-        fontSize: 15,
-        fontWeight: "500",
-    },
-
-    /* TEXT */
-
-    paragraph: {
-        fontSize: 14,
-        lineHeight: 22,
-        color: TEXT,
-        paddingVertical: 10,
-    },
-
-    bold: {
-        fontWeight: "600",
-    },
-
-    warning: {
-        fontWeight: "600",
-        color: "#E53935",
-    },
-
-    /* SUCCESS SCREEN */
-
-    successContainer: {
-        flex: 1,
+    outlineBtn: {
+        height: 50,
+        borderRadius: 25,
         justifyContent: "center",
         alignItems: "center",
-        padding: 24,
-        backgroundColor: "#F8F9FB",
+        borderWidth: 1,
+        borderColor: "#00E705",
+        marginBottom: 10,
+        paddingHorizontal: 20,
     },
 
-    successIcon: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        backgroundColor: ORANGE,
+    outlineText: {
+        color: "#00E705",
+        fontSize: 14,
+        fontWeight: "600",
+    },
+    stateContainer: {
+        flex: 1,
+        backgroundColor: "#0B0B0B",
+
+        justifyContent: "center",
+        alignItems: "center",
+        paddingHorizontal: 24,
+    },
+
+    iconCircle: {
+        width: 70,
+        height: 70,
+        borderRadius: 35,
         justifyContent: "center",
         alignItems: "center",
         marginBottom: 20,
     },
 
-    amount: {
-        fontSize: 34,
-        fontWeight: "700",
-        color: TEXT,
-        marginBottom: 6,
+    successCircle: {
+        backgroundColor: "rgba(0,231,5,0.15)",
     },
 
-    successTitle: {
+    pendingCircle: {
+        backgroundColor: "#1A1A1A",
+    },
+
+    errorCircle: {
+        backgroundColor: "rgba(255,77,77,0.15)",
+    },
+
+    iconText: {
+        color: "#FFFFFF",
+        fontSize: 28,
+        fontWeight: "600",
+    },
+
+    stateTitle: {
+        color: "#FFFFFF",
         fontSize: 22,
-        fontWeight: "700",
-        color: TEXT,
-        marginBottom: 6,
+        fontWeight: "600",
+        marginBottom: 10,
         textAlign: "center",
     },
 
-    successSubtitle: {
-        fontSize: 15,
-        color: SUBTEXT,
+    stateSubtitle: {
+        color: "#A0A0A0",
+        fontSize: 14,
         textAlign: "center",
-        marginBottom: 24,
+        marginBottom: 20,
     },
 
-    detailsCard: {
-        width: "100%",
-        backgroundColor: ORANGE_LIGHT,
-        borderRadius: 14,
-        padding: 18,
-        marginBottom: 24,
-    },
-
-    detailRow: {
+    header: {
         flexDirection: "row",
         justifyContent: "space-between",
+        alignItems: "center",
+        paddingTop: 5,
+        paddingHorizontal: 20,
         marginBottom: 10,
     },
 
-    detailLabel: {
-        color: SUBTEXT,
-        fontSize: 14,
-    },
-
-    detailValue: {
+    headerTitle: {
+        color: "#FFFFFF",
+        fontSize: 18,
         fontWeight: "600",
-        fontSize: 14,
-        color: TEXT,
     },
 
-    dismissBtn: {
+    back: {
+        color: "#FFFFFF",
+        fontSize: 20,
+    },
+
+    content: {
+        padding: 20,
+        paddingBottom: 120,
+    },
+
+    sectionTitle: {
+        color: "#6B6B6B",
+        fontSize: 13,
+        marginBottom: 8,
+    },
+
+    card: {
+        backgroundColor: "#1A1A1A",
+        borderRadius: 16,
+        padding: 14,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    footer: {
+        padding: 20,
+        borderTopWidth: 1,
+        paddingBottom: 60,
+        borderColor: "#2A2A2A",
+    },
+
+    primaryBtn: {
+        backgroundColor: "#00E705",
+        height: 56,
+        borderRadius: 28,
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 10,
+        padding: 10,
+    },
+
+    primaryText: {
+        color: "#0B0B0B",
+        fontSize: 16,
+        fontWeight: "600",
+    },
+
+    secondaryBtn: {
+        height: 56,
+        borderRadius: 28,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "#1A1A1A",
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+        padding: 10,
+        marginBottom: 5,
+
+    },
+
+    secondaryText: {
+        color: "#FFFFFF",
+        fontSize: 15,
+    },
+
+    errorCard: {
+        backgroundColor: "rgba(255,77,77,0.08)",
+        padding: 14,
+        borderRadius: 14,
+        marginBottom: 20,
+    },
+
+    errorText: {
+        color: "#FF4D4D",
+        textAlign: "center",
+    },
+
+    paragraph: {
+        color: "#A0A0A0",
+        fontSize: 14,
+        lineHeight: 22,
+        marginBottom: 10,
+    },
+    /*------*/
+    paragraph: {
+        color: "#A0A0A0",
+        fontSize: 14,
+        lineHeight: 22,
+        marginBottom: 12,
+    },
+
+    bold: {
+        color: "#FFFFFF",
+        fontWeight: "600",
+    },
+
+    highlight: {
+        color: "#00E705",
+        fontWeight: "600",
+    },
+
+    section: {
+        backgroundColor: "#1A1A1A",
+        borderRadius: 16,
+        padding: 14,
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    sectionTitle: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginBottom: 4,
+    },
+
+    sectionValue: {
+        color: "#FFFFFF",
+        fontSize: 14,
+        fontWeight: "600",
+    },
+
+    warningBox: {
+        backgroundColor: "rgba(255,77,77,0.08)",
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: "rgba(255,77,77,0.2)",
         marginTop: 10,
     },
 
-    dismissText: {
-        color: SUBTEXT,
-    }
+    warning: {
+        color: "#FF4D4D",
+        fontSize: 13,
+        lineHeight: 20,
+    },
 
 });

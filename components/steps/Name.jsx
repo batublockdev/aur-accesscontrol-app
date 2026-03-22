@@ -3,21 +3,26 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-nativ
 
 export default function NameStep({ onNext }) {
     const [name, setName] = useState("");
-
+    const [isFocused, setIsFocused] = useState(false);
     return (
         <View style={styles.container}>
             <Text style={styles.title} accessibilityRole="header">
-                ¿Cómo te llamas?
+                ¿Cómo quieres que te llamemos?
             </Text>
 
             <Text style={styles.text}>
-                Este nombre se usará para personalizar tu experiencia en la app.
+                Este nombre se usará para personalizar tu experiencia dentro de la app.
             </Text>
 
             <TextInput
-                style={styles.input}
+                style={[
+                    styles.input,
+                    isFocused && styles.inputFocused
+                ]}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
                 placeholder="Tu nombre"
-                placeholderTextColor="#aaa"
+                placeholderTextColor="#6B6B6B"
                 value={name}
                 onChangeText={setName}
                 accessibilityLabel="Campo para escribir tu nombre"
@@ -25,10 +30,11 @@ export default function NameStep({ onNext }) {
 
             <TouchableOpacity
                 style={[styles.button, !name && styles.buttonDisabled]}
-                onPress={() => onNext({ name: name })}
+                onPress={() => onNext({ name })}
                 disabled={!name}
                 accessibilityRole="button"
                 accessibilityLabel="Continuar"
+                activeOpacity={0.85}
             >
                 <Text style={styles.buttonText}>Continuar</Text>
             </TouchableOpacity>
@@ -38,47 +44,60 @@ export default function NameStep({ onNext }) {
 
 const styles = StyleSheet.create({
     container: {
-        alignItems: "center",
+        flex: 1,
+        backgroundColor: "#0B0B0B",
         paddingHorizontal: 24,
+        justifyContent: "center",
+        paddingBottom: 180,
     },
+
     title: {
+        color: "#FFFFFF",
         fontSize: 26,
-        color: "white",
-        fontWeight: "bold",
-        marginBottom: 12,
-        textAlign: "center",
+        fontWeight: "600",
+        lineHeight: 32,
+        marginBottom: 10,
     },
+
     text: {
-        color: "white",
-        textAlign: "center",
-        marginBottom: 30,
-        fontSize: 16,
-        lineHeight: 22,
+        color: "#A0A0A0",
+        fontSize: 14,
+        lineHeight: 20,
+        marginBottom: 28,
     },
+
     input: {
-        width: "100%",
-        backgroundColor: "white",
-        borderRadius: 12,
-        paddingVertical: 14,
+        height: 56,
+        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
         paddingHorizontal: 16,
+        color: "#FFFFFF",
         fontSize: 16,
-        marginBottom: 30,
-    },
-    button: {
-        backgroundColor: "white",
-        paddingVertical: 16,
-        paddingHorizontal: 32,
-        borderRadius: 12,
         marginBottom: 20,
-        minWidth: 200,
+
+        // subtle border (important detail)
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    button: {
+        backgroundColor: "#00E705", // YOUR GREEN
+        height: 56,
+        borderRadius: 28,
+        justifyContent: "center",
         alignItems: "center",
     },
+
     buttonDisabled: {
-        opacity: 0.5,
+        backgroundColor: "#2A2A2A",
     },
+
     buttonText: {
-        color: "#6C63FF",
-        fontWeight: "bold",
+        color: "#0B0B0B",
         fontSize: 16,
+        fontWeight: "600",
     },
+    inputFocused: {
+        borderColor: "#00E705",
+    }
 });

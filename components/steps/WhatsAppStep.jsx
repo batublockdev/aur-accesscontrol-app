@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-
+import {
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
+} from "react-native";
 export default function WhatsAppStep({ onNext, onBack }) {
     const [phone, setPhone] = useState("");
     const [sent, setSent] = useState(false);
@@ -10,7 +15,7 @@ export default function WhatsAppStep({ onNext, onBack }) {
         try {
             setLoading(true);
 
-            const res = await fetch("https://inez-appealable-lilly.ngrok-free.dev/request-verification", {
+            const res = await fetch("https://aur-api-production.up.railway.app/request-verification", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -40,7 +45,7 @@ export default function WhatsAppStep({ onNext, onBack }) {
         try {
             setLoading(true);
 
-            const res = await fetch("https://inez-appealable-lilly.ngrok-free.dev/check-verification", {
+            const res = await fetch("https://aur-api-production.up.railway.app/check-verification", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ contact: phone }),
@@ -72,14 +77,15 @@ export default function WhatsAppStep({ onNext, onBack }) {
     };
 
     return (
-        <View>
+
+        <View style={styles.container}>
             <Text style={styles.title}>Confirma tu WhatsApp</Text>
 
             {!sent ? (
                 <>
                     <TextInput
                         placeholder="Número de WhatsApp"
-                        placeholderTextColor="#ddd"
+                        placeholderTextColor="#6B6B6B"
                         value={phone}
                         onChangeText={setPhone}
                         style={styles.input}
@@ -122,52 +128,74 @@ export default function WhatsAppStep({ onNext, onBack }) {
                 </>
             )}
         </View>
+
     );
 }
 
 const styles = StyleSheet.create({
-    title: {
-        color: "white",
-        fontSize: 22,
-        marginBottom: 20,
-        textAlign: "center",
+    container: {
+        flex: 1,
+        paddingHorizontal: 24,
+        justifyContent: "center",
+        paddingBottom: 100, // 👈 important for keyboard space
     },
+
+    title: {
+        color: "#FFFFFF",
+        fontSize: 26,
+        fontWeight: "600",
+        marginBottom: 20,
+    },
+
+    input: {
+        height: 56,
+        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
+        paddingHorizontal: 16,
+        color: "#FFFFFF",
+        fontSize: 16,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    button: {
+        backgroundColor: "#00E705",
+        height: 56,
+        borderRadius: 28,
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 16,
+    },
+
+    buttonText: {
+        color: "#0B0B0B",
+        fontSize: 16,
+        fontWeight: "600",
+    },
+
     paragraph: {
-        color: "#ddd",
+        color: "#A0A0A0",
+        fontSize: 14,
         marginBottom: 10,
         textAlign: "center",
     },
+
     phone: {
-        color: "white",
+        color: "#FFFFFF",
         fontSize: 18,
-        fontWeight: "bold",
-        marginBottom: 16,
+        fontWeight: "600",
         textAlign: "center",
-    },
-    input: {
-        backgroundColor: "rgba(255,255,255,0.15)",
-        padding: 16,
-        borderRadius: 10,
-        color: "white",
         marginBottom: 16,
     },
-    button: {
-        backgroundColor: "white",
-        padding: 16,
-        borderRadius: 10,
-        marginBottom: 12,
-    },
-    buttonText: {
-        textAlign: "center",
-        color: "#6C63FF",
-        fontWeight: "bold",
-    },
+
     secondaryButton: {
-        padding: 10,
+        marginTop: 8,
+        alignItems: "center",
     },
+
     secondaryText: {
-        color: "white",
-        textAlign: "center",
-        textDecorationLine: "underline",
+        color: "#A0A0A0",
+        fontSize: 14,
     },
 });

@@ -1,5 +1,8 @@
 import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import * as StellarSdk from "@stellar/stellar-sdk";
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import {
     FlatList,
@@ -9,8 +12,11 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import { useApp } from '../app/contextUser';
 import { parseXdrToSolicitudes } from "../utils/decoder";
+import SystemError from "./error404";
 import AccountCard from "./profile";
+
 /**
  * Genera un resumen hablado accesible según el tipo de solicitud
  */
@@ -37,29 +43,54 @@ Abre solo si confías en la aplicación.`;
             return "Solicitunew Dated pendiente.";
     }
 }
-function RequestCard({ item, onPress }) {
+function RequestCard({ item, onPress, invitado }) {
     const status = getStatus(item.status);
 
     return (
         <TouchableOpacity
             style={styles.card}
+            activeOpacity={0.85}
             onPress={() =>
                 onPress({
                     data: {
                         xdr: item.xdr,
-                        network: StellarSdk.Networks.TESTNET,
+                        network: StellarSdk.Networks.PUBLIC,
                         id: item.id,
                         status: item.status,
                         date_created: item.date_created,
+                        hash: item?.tx_hash
                     },
                 })
             }
         >
-            {/* Title + status */}
+            {/* 🧠 GUEST EXPLANATION */}
+            {invitado && (
+                <View style={styles.guestBox}>
+                    <Text style={styles.guestTitle}>
+                        🔍 Estás en modo invitado
+                    </Text>
+
+                    <Text style={styles.guestText}>
+                        Esto es una solicitud que una aplicación envía para pedir tu{" "}
+                        <Text style={styles.bold}>firma</Text>.
+                    </Text>
+
+
+                    <Text style={styles.guestHint}>
+                        👉 Toca la tarjeta para ver más detalles antes de decidir.
+                    </Text>
+                </View>
+            )}
+            {/* Header */}
             <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>
-                    {item.title} • {item.dapp}
-                </Text>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>
+                        {item.title}
+                    </Text>
+                    <Text style={styles.cardSubtitle}>
+                        {item.dapp}
+                    </Text>
+                </View>
 
                 <View style={[styles.statusBadge, status.style]}>
                     <Text style={[styles.statusText, status.text]}>
@@ -68,23 +99,21 @@ function RequestCard({ item, onPress }) {
                 </View>
             </View>
 
+            {/* Amount (highlighted) */}
+            <Text style={styles.amount}>
+                {item.amount || "-"} {item.assetCode || "XLM"}
+            </Text>
+
+            {/* Info */}
+            <View style={styles.infoRow}>
+                <Info label="De" value={short(item.sourceAccount)} />
+                <Info label="Para" value={short(item.destination)} />
+            </View>
+
             {/* Date */}
             <Text style={styles.date}>
                 {new Date(item.date_created).toLocaleString()}
             </Text>
-
-            {/* Info grid */}
-            <View style={styles.infoRow}>
-                <Info label="Moneda" value={item.assetCode || "XLM"} />
-                <Info label="Cantidad" value={(item.amount) || "-"} />
-            </View>
-
-            <View style={styles.infoRow}>
-
-                <Info label="De" value={short(item.sourceAccount)} />
-                <Info label="Para" value={short(item.destination)} />
-
-            </View>
         </TouchableOpacity>
     );
 }
@@ -93,7 +122,9 @@ function Info({ label, value }) {
     return (
         <View style={{ flex: 1 }}>
             <Text style={styles.infoLabel}>{label}</Text>
-            <Text style={styles.infoValue}>{value}</Text>
+            <Text style={styles.infoValue} numberOfLines={1}>
+                {value}
+            </Text>
         </View>
     );
 }
@@ -128,12 +159,15 @@ const getStatus = (type) => {
 };
 
 export default function Solicitudes({ onSelect }) {
+    const navigation = useNavigation();
     const [allSolicitudes, setAllSolicitudes] = useState([]);
     const [refreshing, setRefreshing] = useState(false);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(false);
-    const [hasMore, setHasMore] = useState(true);
+    const [error404, setError404] = useState(false);
     const [showAccount, setShowAccount] = useState(false);
+    const { keypair, setKeypair, invitado, setinvitado, onboardingDone, setOnboardingDone } = useApp();
+
     const [tab, setTab] = useState("PENDING");
     // ✅ FILTERS GO HERE
     const pendientes = allSolicitudes.filter(s => s.status === "PENDING");
@@ -149,7 +183,6 @@ export default function Solicitudes({ onSelect }) {
     // Stellar SDK (Expo-safe mientras no uses streaming)
     const onRefresh = async () => {
         try {
-            setRefreshing(true);
 
             // reload first page / refetch wallet requests
             await load(true); // pass flag if you want reset behavior
@@ -157,45 +190,116 @@ export default function Solicitudes({ onSelect }) {
         } catch (err) {
             console.log("Refresh error:", err);
         } finally {
-            setRefreshing(false);
         }
     };
     async function load() {
-        const phone = await registerForPushNotificationsAsync();
+        try {
+            setError404(false)
+            setRefreshing(true);
 
-        const res = await fetch(
-            `https://inez-appealable-lilly.ngrok-free.dev/transactions/${encodeURIComponent(phone)}`,
-            {
-                method: "GET",
-                headers: { "Content-Type": "application/json" },
+            console.log("Loading solicitudes");
+            const phone = await registerForPushNotificationsAsync();
+
+            const res = await fetch(
+                `https://aur-api-production.up.railway.app/transactions/${encodeURIComponent(phone)}`,
+                {
+                    method: "GET",
+                    headers: { "Content-Type": "application/json" },
+                }
+            );
+
+            const rows = await res.json();
+            console.log("Loaded solicitudes:", rows);
+
+            if (invitado) {
+                const fakeSolicitudes = [
+                    {
+                        concepto: "fake pending",
+                        created_at: new Date().toISOString(),
+                        from_phone: "fake_user",
+                        group_id: null,
+                        id: "fake-pending-id1",
+                        network: "PUBLIC",
+                        status: "PENDING",
+                        tx_hash: null,
+                        updated_at: new Date().toISOString(),
+                        xdr: "AAAAAgAAAACT/RQOgtSpa6NWUjWwBwqyOZyeUWMi5TvLYResdgJmrgAAAGQDrh1SAAAAAgAAAAEAAAAAAAAAAAAAAABpvhtbAAAAAAAAAAEAAAAAAAAAAQAAAACoxHwE/qDHpamM69rR6n5C7Ejh5FRT7P0wpn0iZxNmXgAAAAFVU0RDAAAAADuZETgO/piLoKiQDrHP5E82b32+lGvtB3JA9/Yk3xXFAAAAAACYloAAAAAAAAAAAT5l+2oAAABA5fwbfDsF/KcmqQCgA7JwxoZtjPKinoOpg96U7G/sSGaaaLVnRn7ovLoFgTvuEeY3Rshr3VIb6iVTqAnfzDG7Aw=="
+                    },
+                    {
+                        concepto: "fake success",
+                        created_at: new Date().toISOString(),
+                        from_phone: "fake_user",
+                        group_id: 24,
+                        id: "fake-success-id2",
+                        network: "PUBLIC",
+                        status: "SUCCESS",
+                        tx_hash: "d397a8f4175fea0237a4f00cb71bf064a1621c5d28c263e3d3b80b7064ea37f0",
+                        updated_at: new Date().toISOString(),
+                        xdr: "AAAAAgAAAACT/RQOgtSpa6NWUjWwBwqyOZyeUWMi5TvLYResdgJmrgAAAGQDrh1SAAAAAgAAAAEAAAAAAAAAAAAAAABpvhtbAAAAAAAAAAEAAAAAAAAAAQAAAACoxHwE/qDHpamM69rR6n5C7Ejh5FRT7P0wpn0iZxNmXgAAAAFVU0RDAAAAADuZETgO/piLoKiQDrHP5E82b32+lGvtB3JA9/Yk3xXFAAAAAACYloAAAAAAAAAAAT5l+2oAAABA5fwbfDsF/KcmqQCgA7JwxoZtjPKinoOpg96U7G/sSGaaaLVnRn7ovLoFgTvuEeY3Rshr3VIb6iVTqAnfzDG7Aw=="
+                    },
+                    {
+                        concepto: "fake rejected",
+                        created_at: new Date().toISOString(),
+                        from_phone: "fake_user",
+                        group_id: null,
+                        id: "fake-rejected-id3",
+                        network: "PUBLIC",
+                        status: "REJECTED",
+                        tx_hash: null,
+                        updated_at: new Date().toISOString(),
+                        xdr: "AAAAAgAAAACT/RQOgtSpa6NWUjWwBwqyOZyeUWMi5TvLYResdgJmrgAAAGQDrh1SAAAAAgAAAAEAAAAAAAAAAAAAAABpvhtbAAAAAAAAAAEAAAAAAAAAAQAAAACoxHwE/qDHpamM69rR6n5C7Ejh5FRT7P0wpn0iZxNmXgAAAAFVU0RDAAAAADuZETgO/piLoKiQDrHP5E82b32+lGvtB3JA9/Yk3xXFAAAAAACYloAAAAAAAAAAAT5l+2oAAABA5fwbfDsF/KcmqQCgA7JwxoZtjPKinoOpg96U7G/sSGaaaLVnRn7ovLoFgTvuEeY3Rshr3VIb6iVTqAnfzDG7Aw=="
+                    }
+                ];
+
+                rows.transactions = fakeSolicitudes;
             }
-        );
+            const allSolicitudes = rows.transactions.flatMap((row) =>
+                parseXdrToSolicitudes(
+                    row.xdr,
+                    StellarSdk.Networks.PUBLIC,
+                    row.id,
+                    row.status,
+                    row.created_at,
+                    row.tx_hash
 
-        const rows = await res.json();
-        console.log("Loaded solicitudes:", rows);
+                )
+            );
+            const sorted = [...allSolicitudes].sort(
+                (a, b) => new Date(b.date_created) - new Date(a.date_created)
+            );
+            console.log("Solicitudes parsed:", allSolicitudes);
+            setAllSolicitudes(sorted);
+            setRefreshing(false);
+        } catch (error) {
+            console.log(error)
+            setError404(true)
+        }
 
-
-
-        const allSolicitudes = rows.transactions.flatMap((row) =>
-            parseXdrToSolicitudes(
-                row.xdr,
-                StellarSdk.Networks.TESTNET,
-                row.id,
-                row.status,
-                row.created_at
-            )
-        );
-        const sorted = [...allSolicitudes].sort(
-            (a, b) => new Date(b.date_created) - new Date(a.date_created)
-        );
-        console.log("Solicitudes parsed:", allSolicitudes);
-        setAllSolicitudes(sorted);
 
     }
+    const onExitGuest = async () => {
+        try {
+            const keys = [
+                "guess",
 
+            ];
+
+            await Promise.all(
+                keys.map((key) => SecureStore.deleteItemAsync(key))
+            );
+
+            console.log("✅ All secure data deleted");
+            setOnboardingDone(false)
+        } catch (error) {
+            console.error("❌ Error clearing secure data:", error);
+        }
+    }
     useEffect(() => {
         load();
     }, []);
+    if (error404) {
+        return <SystemError errorCode={404} onRetry={load} />
+    }
 
     return (
         <View style={styles.container}>
@@ -215,13 +319,34 @@ export default function Solicitudes({ onSelect }) {
                     <View style={styles.header}>
                         <Text style={styles.headerTitle}>Solicitudes</Text>
 
-                        <TouchableOpacity
-                            style={styles.profileButton}
-                            onPress={() => setShowAccount(true)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={styles.profileInitial}>P</Text>
-                        </TouchableOpacity>
+                        <View style={styles.headerRight}>
+
+                            {/* 🚪 EXIT GUEST MODE */}
+                            {invitado && (
+                                <TouchableOpacity
+                                    style={styles.guestBadge}
+                                    onPress={onExitGuest}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons name="log-out-outline" size={14} color="#FF4D4D" />
+                                    <Text style={styles.guestBadgeText}>
+                                        Invitado • Salir
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+
+                            {/* 👤 PROFILE BUTTON */}
+                            <TouchableOpacity
+                                style={styles.profileButton}
+                                onPress={() => setShowAccount(true)}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Ver mi perfil"
+                            >
+                                <Ionicons name="person" size={18} color="#0B0B0B" />
+                            </TouchableOpacity>
+
+                        </View>
                     </View>
 
 
@@ -272,18 +397,18 @@ export default function Solicitudes({ onSelect }) {
                     <FlatList
                         data={solicitudes}
                         keyExtractor={(item) => item.id}
-                        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
-                        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+                        contentContainerStyle={styles.listContent}
+                        ItemSeparatorComponent={() => <View style={styles.separator} />}
                         renderItem={({ item }) => (
-                            <RequestCard item={item} onPress={onSelect} />
+                            <RequestCard item={item} onPress={onSelect} invitado={invitado} />
                         )}
 
                         refreshControl={
                             <RefreshControl
                                 refreshing={refreshing}
                                 onRefresh={onRefresh}
-                                tintColor="#7B001C"   // iOS spinner color
-                                colors={["#7B001C"]}  // Android spinner color
+                                tintColor="#00E705"
+                                colors={["#00E705"]}
                             />
                         }
                     />
@@ -300,259 +425,235 @@ const short = (v) =>
     v ? `${v.slice(0, 4)}…${v.slice(-4)}` : "";
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#F5F6FA",
-    },
-
-    header: {
-        paddingTop: 50,
-        paddingBottom: 16,
-        alignItems: "center",
-        backgroundColor: "#7B001C",
-    },
-
-    headerTitle: {
-        color: "#fff",
-        fontSize: 20,
-        fontWeight: "600",
-    },
-
-    tabs: {
-        flexDirection: "row",
-        backgroundColor: "#7B001C",
-        paddingHorizontal: 16,
-        paddingBottom: 12,
-        gap: 12,
-    },
-
-    tab: {
+    headerRight: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 14,
+        gap: 10,
+    },
+
+    profileButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: "#00E705",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    guestBadge: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+
+        paddingVertical: 6,
+        paddingHorizontal: 10,
         borderRadius: 20,
-        backgroundColor: "rgba(255,255,255,0.2)",
+
+        backgroundColor: "rgba(255,77,77,0.08)",
+        borderWidth: 1,
+        borderColor: "rgba(255,77,77,0.25)",
     },
 
-    tabActive: {
-        backgroundColor: "#fff",
-    },
-
-    tabText: {
-        color: "#fff",
-        fontWeight: "500",
-    },
-
-    tabTextActive: {
-        color: "#7B001C",
-    },
-
-    badge: {
-        marginLeft: 8,
-        backgroundColor: "#E53935",
-        borderRadius: 10,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-    },
-
-    badgeText: {
-        color: "#fff",
+    guestBadgeText: {
+        color: "#FF4D4D",
         fontSize: 12,
         fontWeight: "600",
     },
-
+    /*-----*/
     card: {
-        backgroundColor: "#fff",
-        borderRadius: 16,
+        backgroundColor: "#1A1A1A",
+        borderRadius: 20,
         padding: 16,
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 3,
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
     },
 
     cardHeader: {
         flexDirection: "row",
-        justifyContent: "space-between",
         alignItems: "center",
+        marginBottom: 10,
     },
 
     cardTitle: {
+        color: "#FFFFFF",
         fontSize: 15,
         fontWeight: "600",
-        color: "#111",
+    },
+
+    cardSubtitle: {
+        color: "#6B6B6B",
+        fontSize: 13,
+    },
+
+    amount: {
+        color: "#FFFFFF",
+        fontSize: 20,
+        fontWeight: "600",
+        marginBottom: 12,
+    },
+
+    infoRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        marginBottom: 10,
+    },
+
+    infoLabel: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginBottom: 2,
+    },
+
+    infoValue: {
+        color: "#FFFFFF",
+        fontSize: 13,
+    },
+
+    date: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginTop: 4,
     },
 
     statusBadge: {
         paddingHorizontal: 10,
         paddingVertical: 4,
-        borderRadius: 10,
+        borderRadius: 12,
     },
 
     statusText: {
         fontSize: 11,
-        fontWeight: "700",
-    },
-
-    date: {
-        color: "#888",
-        marginTop: 4,
-        marginBottom: 12,
-        fontSize: 12,
-    },
-
-    infoRow: {
-        flexDirection: "row",
-        marginTop: 6,
-    },
-
-    infoLabel: {
-        color: "#999",
-        fontSize: 12,
-    },
-
-    infoValue: {
-        color: "#111",
         fontWeight: "600",
-        marginTop: 2,
     },
-
-
-
+    /*---*/
     container: {
         flex: 1,
-        backgroundColor: "#FFF7F0",
-        paddingTop: 60,
-        paddingHorizontal: 20,
+        backgroundColor: "#0B0B0B",
     },
 
-    /* HEADER */
+    /* ---------------- HEADER ---------------- */
 
     header: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: 25,
+        paddingHorizontal: 20,
+        paddingTop: 60,
+        paddingBottom: 20,
     },
 
     headerTitle: {
-        fontSize: 26,
+        color: "#FFFFFF",
+        fontSize: 22,
         fontWeight: "600",
-        color: "#222",
     },
 
     profileButton: {
         width: 42,
         height: 42,
         borderRadius: 21,
-        backgroundColor: ORANGE,
+        backgroundColor: "#1A1A1A",
         justifyContent: "center",
         alignItems: "center",
-        shadowColor: "#000",
-        shadowOpacity: 0.1,
-        shadowRadius: 5,
-        elevation: 3,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
     },
 
     profileInitial: {
-        color: "white",
-        fontSize: 18,
+        color: "#00E705",
+        fontSize: 16,
         fontWeight: "600",
     },
 
-    /* TABS */
+    /* ---------------- TABS ---------------- */
 
     tabs: {
         flexDirection: "row",
-        backgroundColor: "#FFF",
-        borderRadius: 14,
-        padding: 4,
+        paddingHorizontal: 16,
+        marginBottom: 10,
     },
 
     tab: {
         flex: 1,
+        paddingVertical: 10,
+        borderRadius: 16,
+        alignItems: "center",
         flexDirection: "row",
         justifyContent: "center",
-        alignItems: "center",
-        paddingVertical: 10,
-        borderRadius: 12,
-        gap: 6,
+        backgroundColor: "#1A1A1A",
+        marginHorizontal: 4,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
     },
 
     tabActive: {
-        backgroundColor: ORANGE,
+        backgroundColor: "rgba(0,231,5,0.15)",
+        borderColor: "#00E705",
     },
 
     tabText: {
-        fontSize: 15,
-        color: "#666",
+        color: "#A0A0A0",
+        fontSize: 13,
         fontWeight: "500",
     },
 
     tabTextActive: {
-        color: "white",
-    },
-
-    /* BADGE */
-
-    badge: {
-        backgroundColor: "white",
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 10,
-        minWidth: 20,
-        alignItems: "center",
-    },
-
-    badgeText: {
-        fontSize: 12,
+        color: "#00E705",
         fontWeight: "600",
-        color: ORANGE,
     },
-    tabs: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        marginBottom: 18,
-    },
-
-    tab: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        backgroundColor: "#F4F4F4",
-        gap: 6,
+    guestBox: {
+        backgroundColor: "rgba(0,231,5,0.06)",
+        borderRadius: 12,
+        padding: 12,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: "rgba(0,231,5,0.15)",
     },
 
-    tabActive: {
-        backgroundColor: ORANGE,
+    guestTitle: {
+        color: "#00E705",
+        fontSize: 13,
+        fontWeight: "600",
+        marginBottom: 6,
     },
 
-    tabText: {
-        fontSize: 14,
-        fontWeight: "500",
-        color: "#555",
+    guestText: {
+        color: "#A0A0A0",
+        fontSize: 13,
+        marginBottom: 4,
+        lineHeight: 18,
     },
 
-    tabTextActive: {
-        color: "white",
+    guestHint: {
+        color: "#6B6B6B",
+        fontSize: 12,
+        marginTop: 4,
     },
+    /* ---------------- BADGE ---------------- */
 
     badge: {
-        backgroundColor: "white",
+        marginLeft: 6,
+        backgroundColor: "#2A2A2A",
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 10,
-        minWidth: 18,
-        alignItems: "center",
     },
 
     badgeText: {
+        color: "#FFFFFF",
         fontSize: 11,
         fontWeight: "600",
-        color: ORANGE,
     },
 
+    /* ---------------- LIST ---------------- */
+
+    listContent: {
+        padding: 16,
+        paddingBottom: 100,
+    },
+
+    separator: {
+        height: 14,
+    },
 });

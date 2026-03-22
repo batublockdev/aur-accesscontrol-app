@@ -7,7 +7,7 @@ import 'react-native-get-random-values';
 const { execution, createAccountTobeSigner, removeAccountSponsorship, executionImport, ChangeSigner, Add_AdmSign_Trustline, decryptOnly } = require("../../self-wallet/wallet");
 
 const server = new Horizon.Server(
-    "https://horizon-testnet.stellar.org"
+    "https://horizon.stellar.org"
 );
 
 export default function SuccessStep({ onFinished, data, error }) {
@@ -80,7 +80,7 @@ export default function SuccessStep({ onFinished, data, error }) {
                 return;
             }
 
-            const res = await fetch("https://inez-appealable-lilly.ngrok-free.dev/secondary-account", {
+            const res = await fetch("https://aur-api-production.up.railway.app/secondary-account", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -105,7 +105,7 @@ export default function SuccessStep({ onFinished, data, error }) {
                 return;
             }
 
-            const res = await fetch("https://inez-appealable-lilly.ngrok-free.dev/usuarios", {
+            const res = await fetch("https://aur-api-production.up.railway.app/usuarios", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -135,7 +135,7 @@ export default function SuccessStep({ onFinished, data, error }) {
                 console.log("phoneid and address required");
                 return;
             }
-            const response = await fetch("https://inez-appealable-lilly.ngrok-free.dev/guardian", {
+            const response = await fetch("https://aur-api-production.up.railway.app/guardian", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
@@ -178,7 +178,7 @@ export default function SuccessStep({ onFinished, data, error }) {
             // Current total weight possible = sum of all signer weights
             const excludedKeys = new Set([
                 sourceAccountId,                // usually the master key
-                "GCJWRFAW62LZB6LTSN57OMBYI6CATVFI3CKM63GSL7GNXIYDOL3J7FPY"           // current / logged-in user
+                "GAP6TOTEBNX6JDV7JUYNUD6J4QCYMNL7R6AHZU237UCCTN6WGEKLZCFG"           // current / logged-in user
                 // "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",  // ← add more if needed
             ]);
             // Current total weight possible = sum of all signer weights
@@ -273,9 +273,11 @@ export default function SuccessStep({ onFinished, data, error }) {
                     console.log("Mnemonic:", mnemonic);
                     console.log("Public Key:", publicKey);
                     console.log("Keystore:", keystore);
+
                     keyStore = keystore;
                     PublicKey = publicKey
                     const ky = Keypair.fromSecret(kp.secret());
+                    console.log("k:", kp.secret());
                     await createAccountTobeSigner(ky);
                 }
 
@@ -304,16 +306,16 @@ export default function SuccessStep({ onFinished, data, error }) {
                         console.log("Guardian exists:", guardianExists);
 
 
-                        const dataChangeSigner = {
-                            address: data.address,
-                            key: kp,
-                            guardianExists,
-                            isMasterKey,
-                            data
-                        }
 
                         const { xdr, xdrRemove } = await ChangeSigner(data.address, kp, guardianExists, isMasterKey, data?.secondary_address);
                         const addresses = accountInfo.activeSigners.map(s => s.key);
+                        const dataChangeSigner = {
+                            address: data.address,
+                            guardianExists,
+                            isMasterKey,
+                            data,
+                            addresses
+                        }
                         if (!xdr || !xdrRemove) {
                             console.log("No guardian")
                         } else {
@@ -423,37 +425,36 @@ export default function SuccessStep({ onFinished, data, error }) {
         <View style={styles.container}>
             {isError ? (
                 <>
-                    <Text style={[styles.text, { color: "#FF6B6B" }]}>¡Error!</Text>
+                    <Text style={[styles.title, styles.error]}>Algo salió mal</Text>
+
                     <Text style={styles.sub}>{errorMessage}</Text>
-                    <TouchableOpacity
-                        style={{
-                            marginTop: 30,
-                            backgroundColor: "#FF8A00",
-                            paddingVertical: 14,
-                            paddingHorizontal: 32,
-                            borderRadius: 12,
-                        }}
-                        onPress={() => {
-                            // Puedes intentar de nuevo o volver atrás
-                            error?.(); // o navigation.goBack()
-                        }}
-                    >
-                        <Text style={{ color: "white", fontWeight: "bold" }}>Volver</Text>
+
+                    <TouchableOpacity style={styles.button} onPress={error}>
+                        <Text style={styles.buttonText}>Volver</Text>
                     </TouchableOpacity>
                 </>
             ) : stage < 2 ? (
                 <>
-                    <ActivityIndicator size="large" color="#FFFFFF" />
-                    <Text style={styles.text}>
-                        {stage === 0 && "Creando cuenta…"}
-                        {stage === 1 && "Guardando cuenta…"}
+                    <ActivityIndicator size="large" color="#00E705" />
+
+                    <Text style={styles.title}>
+                        {stage === 0 && "Creando tu cuenta..."}
+                        {stage === 1 && "Guardando tu información..."}
                     </Text>
-                    <Text style={styles.sub}>Esto solo toma unos segundos</Text>
+
+                    <Text style={styles.sub}>
+                        Esto solo tomará unos segundos
+                    </Text>
                 </>
             ) : (
                 <>
-                    <Text style={styles.text}>✅ Todo listo</Text>
-                    <Text style={styles.sub}>Ya puedes usar la app</Text>
+                    <Text style={[styles.title, styles.success]}>
+                        Todo listo
+                    </Text>
+
+                    <Text style={styles.sub}>
+                        Tu cuenta está preparada para usar
+                    </Text>
                 </>
             )}
         </View>
@@ -463,21 +464,49 @@ export default function SuccessStep({ onFinished, data, error }) {
 
 const styles = StyleSheet.create({
     container: {
-        alignItems: "center",
-        justifyContent: "center",
         flex: 1,
+        backgroundColor: "#0B0B0B",
+        paddingHorizontal: 24,
+        justifyContent: "center",
+        alignItems: "center",
     },
 
-    text: {
-        color: "white",
-        fontSize: 26,
-        fontWeight: "bold",
+    title: {
+        color: "#FFFFFF",
+        fontSize: 22,
+        fontWeight: "600",
         marginTop: 20,
+        textAlign: "center",
     },
 
     sub: {
-        color: "rgba(255,255,255,0.7)",
+        color: "#A0A0A0",
+        fontSize: 14,
         marginTop: 10,
         textAlign: "center",
+    },
+
+    button: {
+        marginTop: 30,
+        backgroundColor: "#00E705",
+        height: 52,
+        borderRadius: 26,
+        paddingHorizontal: 32,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    buttonText: {
+        color: "#0B0B0B",
+        fontSize: 15,
+        fontWeight: "600",
+    },
+
+    success: {
+        color: "#00E705",
+    },
+
+    error: {
+        color: "#FF4D4D",
     },
 });
