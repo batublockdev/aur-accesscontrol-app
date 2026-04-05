@@ -68,6 +68,13 @@ export default function PinCodeInput({
                                     isActive && styles.codeBoxActive,
                                     isFilled && styles.codeBoxFilled
                                 ]}
+                                accessible={true} // Each box can be read if needed
+                        accessibilityLabel={`Dígito ${i + 1}`}
+                        accessibilityHint={
+                            isActive
+                                ? "Ingresa el PIN aquí"
+                                : undefined
+                        }
                             >
                                 <Text style={styles.codeText}>
                                     {isFilled ? "•" : ""}
@@ -93,6 +100,10 @@ export default function PinCodeInput({
                     maxLength={length}
                     autoFocus
                     style={styles.hiddenInput}
+                                accessible={true} // Mark hidden input accessible
+            accessibilityLabel="Entrada de PIN"
+            accessibilityHint="Escribe el PIN que recibiste"
+
                 />
             </View>
         </TouchableOpacity>

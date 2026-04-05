@@ -4,15 +4,18 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import 'react-native-get-random-values';
+import { useApp } from '../../app/contextUser';
 const { execution, createAccountTobeSigner, removeAccountSponsorship, executionImport, ChangeSigner, Add_AdmSign_Trustline, decryptOnly } = require("../../self-wallet/wallet");
 
 const server = new Horizon.Server(
     "https://horizon.stellar.org"
 );
 
-export default function SuccessStep({ onFinished, data, error }) {
+export default function SuccessStep({ onFinished, data, error, setdata }) {
     const [errorMessage, setErrorMessage] = useState("");
     const [isError, setIsError] = useState(false);
+    const { setKeypair, setpubkey } = useApp();
+
     const savePrivateKey = async (privateKey,) => {
         try {
             if (!privateKey) {
@@ -277,6 +280,7 @@ export default function SuccessStep({ onFinished, data, error }) {
                     keyStore = keystore;
                     PublicKey = publicKey
                     const ky = Keypair.fromSecret(kp.secret());
+                    setKeypair(ky);
                     console.log("k:", kp.secret());
                     await createAccountTobeSigner(ky);
                 }
@@ -342,6 +346,8 @@ export default function SuccessStep({ onFinished, data, error }) {
                         let keypairUser;
                         try {
                             keypairUser = Keypair.fromSecret(data.secret);
+                            setKeypair(keypairUser);
+
                         } catch (e) {
                             throw new Error("Clave secreta inválida");
                         }
@@ -367,8 +373,13 @@ export default function SuccessStep({ onFinished, data, error }) {
                 setAddr(PublicKey);
 
                 // obtener push token
-                const pushToken = await registerForPushNotificationsAsync();
-                console.log("📲 Push token:", pushToken);
+                let pushToken;
+                try {
+
+                    pushToken = await registerForPushNotificationsAsync();
+                } catch {
+                    pushToken = "x";
+                } console.log("📲 Push token:", pushToken);
 
                 setToken(pushToken); // solo para UI
                 setStage(1);
@@ -378,10 +389,12 @@ export default function SuccessStep({ onFinished, data, error }) {
                 // usar el token REAL (no el state)
                 if (!data.address) {
                     await savePublicKey(PublicKey)
-
+                    setpubkey(PublicKey)
                     await saveUser(phoneValue, PublicKey, pushToken, data.name);
                 } else {
                     await savePublicKey(data.address)
+                    setpubkey(data.address)
+
                     await saveUser(phoneValue, data.address, pushToken, data.name);
                     if (data.recoveryMethod === "guardian") {
                         await saveUser_Secudary(phoneValue, PublicKey);
@@ -396,7 +409,7 @@ export default function SuccessStep({ onFinished, data, error }) {
                 await wait(1000);
                 onFinished?.();
             } catch (err) {
-                console.error("Error crítico en la creación/recuperación de cuenta:", err);
+                console.log("Error crítico en la creación/recuperación de cuenta:", err);
 
                 let message = "Ocurrió un error inesperado";
 
@@ -414,6 +427,7 @@ export default function SuccessStep({ onFinished, data, error }) {
 
                 setErrorMessage(message);
                 setIsError(true);
+                setdata({});
             }
 
         };

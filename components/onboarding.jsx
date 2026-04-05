@@ -103,7 +103,7 @@ export default function OnboardingScreen({ onFinish, onGuessMode }) {
                     onComplete={(pin) => next({ pin })}
                 />
             ))}
-            {step === 5 && <SuccessStep data={userData} onFinished={finish} error={errorx} />}
+            {step === 5 && <SuccessStep data={userData} onFinished={finish} error={errorx} setdata={setUserData} />}
 
         </View>
     );

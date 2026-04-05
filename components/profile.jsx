@@ -1,14 +1,15 @@
 import { useApp } from '@/app/contextUser';
-import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { Horizon } from "@stellar/stellar-sdk";
 //import * as Clipboard from "expo-clipboard";
 //import * as Sharing from "expo-sharing";
 import Logo from '@/components/loadingLogoAnimation';
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Modal, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import SystemError from "./error404";
+
 const { AddSigner } = require("../self-wallet/wallet");
 
 const server = new Horizon.Server("https://horizon.stellar.org");
@@ -16,8 +17,11 @@ export default function AccountCard({ onBack }) {
     useEffect(() => {
         load();
     }, []);
-    const { keypair, invitado } = useApp();
+    const { keypair, invitado, pubkey, setOnboardingDone } = useApp();
     const [error404, setError404] = useState(false);
+    const [deleteModal, setDeleteModal] = useState(false);
+    const [LogoutModal, setLogoutModall] = useState(false);
+
 
     const [loadingAccount, setLoadingAccount] = useState(true);
     const [Address, setAddress] = useState("GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN");
@@ -36,9 +40,8 @@ export default function AccountCard({ onBack }) {
             setError404(false)
             setLoadingAccount(true);
 
-            const phone = await registerForPushNotificationsAsync();
 
-            const url = `https://aur-api-production.up.railway.app/user?tokennotification=${encodeURIComponent(phone)}`;
+            const url = `https://aur-api-production.up.railway.app/user?address=${encodeURIComponent(pubkey)}`;
             const res = await fetch(url);
             const rows = await res.json();
 
@@ -159,6 +162,67 @@ export default function AccountCard({ onBack }) {
             setLoading(false);
         }
     };
+    const handleDeleteAccount = async () => {
+        try {
+            const keys = [
+                "wallet_keystore",
+                "public_key",
+                "dataChangeSigner",
+                "onboarding_complexxxx1",
+            ];
+
+            await Promise.all(
+                keys.map((key) => SecureStore.deleteItemAsync(key))
+            );
+
+            console.log("✅ All secure data deleted");
+            try {
+                const response = await fetch("https://aur-api-production.up.railway.app/delete-user", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        // Add auth header if needed (token, etc.)
+                    },
+                    body: JSON.stringify({
+                        phone: AccountNumber
+                    }),
+                });
+
+                if (!response.ok) {
+                    throw new Error("Backend confirmation failed");
+                }
+                setOnboardingDone(false);
+
+                console.log("Backend notified successfully");
+            } catch (notifyErr) {
+                console.error("Failed to notify backend:", notifyErr);
+                // Decide: show warning but still mark as success?
+                // or setError(notifyErr.message);
+            }
+        } catch (error) {
+            console.error("❌ Error clearing secure data:", error);
+        }
+    }
+
+    const onLogout = async () => {
+        try {
+            const keys = [
+                "wallet_keystore",
+                "public_key",
+                "dataChangeSigner",
+                "onboarding_complexxxx1",
+            ];
+
+            await Promise.all(
+                keys.map((key) => SecureStore.deleteItemAsync(key))
+            );
+
+            console.log("✅ All secure data deleted");
+            setOnboardingDone(false)
+        } catch (error) {
+            console.error("❌ Error clearing secure data:", error);
+        }
+    }
     const closeModal = () => {
         setModalVisible(false);
         setPhone("");
@@ -184,7 +248,7 @@ export default function AccountCard({ onBack }) {
             console.log(`Medium threshold: ${relevantThreshold}`);
             const excludedKeys = new Set([
                 sourceAccountId,                // usually the master key
-                keypair.publicKey(),
+                keypair?.publicKey(),
                 "GAP6TOTEBNX6JDV7JUYNUD6J4QCYMNL7R6AHZU237UCCTN6WGEKLZCFG"           // current / logged-in user
                 // "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",  // ← add more if needed
             ]);
@@ -242,10 +306,19 @@ export default function AccountCard({ onBack }) {
         );
     }
     return (
-        <View style={styles.container}>
-            <View style={styles.accountHeader}>
-
-                <TouchableOpacity style={styles.backButton} onPress={onBack}>
+        <ScrollView
+            style={styles.container}
+            contentContainerStyle={{ paddingBottom: 40 }} // optional, for spacing
+            showsVerticalScrollIndicator={false}>
+            {/* Header */}
+            <View style={styles.accountHeader} accessible={true} accessibilityRole="header">
+                <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={onBack}
+                    accessibilityRole="button"
+                    accessibilityLabel="Volver atrás"
+                    accessibilityHint="Regresa a la pantalla anterior"
+                >
                     <Ionicons name="arrow-back" size={22} color="#fff" />
                 </TouchableOpacity>
 
@@ -253,40 +326,64 @@ export default function AccountCard({ onBack }) {
                     {invitado ? "Modo invitado" : "Mi Cuenta"}
                 </Text>
             </View>
-            <View style={styles.accountCard}>
 
+            {/* Account Card */}
+            <View style={styles.accountCard} accessible={true} accessibilityRole="summary">
                 <View style={styles.centerInfo}>
-                    <Text style={styles.label}>Número</Text>
-                    <Text style={styles.value}>{AccountNumber}</Text>
+                    <Text style={styles.label} accessibilityRole="text">Número de cuenta</Text>
+                    <Text style={styles.value} accessibilityRole="text">{AccountNumber}</Text>
 
-                    <Text style={styles.label}>Dirección</Text>
-                    <Text style={styles.value} numberOfLines={1}>
+                    <Text style={styles.label} accessibilityRole="text">Dirección Stellar</Text>
+                    <Text style={styles.value} numberOfLines={1} accessibilityRole="text">
                         {Address}
                     </Text>
                 </View>
 
-                <View style={styles.qrContainer}>
+                {/* QR Code - Important for blind users: announce the address instead */}
+                <View
+                    style={styles.qrContainer}
+                    accessible={true}
+                    accessibilityRole="image"
+                    accessibilityLabel={`Código QR de la dirección: ${Address}`}
+                    accessibilityHint="Este código QR contiene tu dirección para recibir fondos"
+                >
                     <QRCode value={Address} size={120} />
                 </View>
 
-                <View style={styles.actionRow}>
-                    <TouchableOpacity style={styles.iconButton} onPress={() => setPrivateKeyModal(true)}>
+                {/* Action buttons */}
+                <View style={styles.actionRow} accessible={true} accessibilityRole="toolbar">
+                    <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={() => setPrivateKeyModal(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Mostrar clave privada"
+                        accessibilityHint="Advertencia: muestra la clave secreta de tu cuenta. Úsala con extrema precaución."
+                    >
                         <Feather name="key" size={20} color="#fff" />
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.iconButton} onPress={shareOperationAddress}>
+                    <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={shareOperationAddress}
+                        accessibilityRole="button"
+                        accessibilityLabel="Compartir dirección"
+                        accessibilityHint="Comparte tu dirección Stellar con otros"
+                    >
                         <Ionicons name="share-outline" size={20} color="#fff" />
                     </TouchableOpacity>
                 </View>
-
             </View>
-            <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Seguridad</Text>
 
+            {/* Security Section */}
+            <View style={styles.sectionHeader} accessible={true} accessibilityRole="header">
+                <Text style={styles.sectionTitle}>Seguridad</Text>
                 <TouchableOpacity
                     onPress={() => setModalVisible(true)}
                     disabled={invitado}
                     style={invitado && { opacity: 0.4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={invitado ? "Agregar guardián no disponible en modo invitado" : "Agregar nuevo guardián"}
+                    accessibilityHint="Abre el formulario para agregar un guardián de recuperación"
                 >
                     <Ionicons
                         name="add-circle"
@@ -296,33 +393,29 @@ export default function AccountCard({ onBack }) {
                 </TouchableOpacity>
             </View>
 
+            {/* Guardians List or Empty State */}
             <View style={styles.card}>
                 {hasGuardians ? (
                     guardians.map((g, i) => (
-                        <View key={i} style={styles.guardianRow}>
+                        <View key={i} style={styles.guardianRow} accessible={true} accessibilityRole="text">
                             <Ionicons name="shield-checkmark" size={18} color="#00E705" />
                             <Text style={styles.guardianName}>{g}</Text>
                         </View>
                     ))
                 ) : (
-                    <View style={styles.emptyState}>
+                    <View style={styles.emptyState} accessible={true} accessibilityRole="alert">
                         <Ionicons name="shield-outline" size={32} color="#6B6B6B" />
-
-                        <Text style={styles.emptyTitle}>
-                            Sin protección
-                        </Text>
-
+                        <Text style={styles.emptyTitle}>Sin protección</Text>
                         <Text style={styles.emptyText}>
                             Agrega guardianes para recuperar tu cuenta si pierdes acceso.
                         </Text>
-
                         <TouchableOpacity
-                            style={[
-                                styles.primaryBtn,
-                                invitado && { opacity: 0.5 }
-                            ]}
+                            style={[styles.primaryBtn, invitado && { opacity: 0.5 }]}
                             onPress={() => setModalVisible(true)}
                             disabled={invitado}
+                            accessibilityRole="button"
+                            accessibilityLabel={invitado ? "Solo disponible con cuenta registrada" : "Agregar guardián"}
+                            accessibilityHint="Inicia el proceso para agregar un guardián"
                         >
                             <Text style={styles.primaryText}>
                                 {invitado ? "Solo disponible con cuenta" : "Agregar guardián"}
@@ -330,43 +423,145 @@ export default function AccountCard({ onBack }) {
                         </TouchableOpacity>
                     </View>
                 )}
+
+
             </View>
+            {/* LOG OUT */}
+            <TouchableOpacity
+                style={styles.logoutBtn}
+                onPress={() => setLogoutModall(true)}
+            >
+                <Ionicons name="log-out-outline" size={18} color="#fff" />
+                <Text style={styles.logoutText}>Cerrar sesión</Text>
+            </TouchableOpacity>
 
+            {/* DELETE ACCOUNT */}
+            <TouchableOpacity
+                onPress={() => setDeleteModal(true)}
+                disabled={invitado}
+                style={[styles.deleteBtn, invitado && { opacity: 0.4 }]}
+            >
+                <Ionicons name="trash-outline" size={18} color="#FF4D4D" />
+                <Text style={styles.deleteText}>Eliminar cuenta</Text>
+            </TouchableOpacity>
+            <Modal
+                transparent
+                animationType="fade"
+                visible={LogoutModal}
+                onRequestClose={() => setLogoutModall(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
 
-            {/* ──────────────────────────────────────────────── */}
-            {/*                   MODAL                          */}
-            {/* ──────────────────────────────────────────────── */}
+                        <Text style={styles.modalTitle}>
+                            ⚠️ Cerrar sesiòn
+                        </Text>
+
+                        <Text style={styles.modalMessage}>
+                            Esta acción eliminará tu cuenta de este equipo.
+                            {"\n\n"}
+                            Asegúrate de haber guardado tu clave privada.
+                            {"\n\n"}
+                            (Puedes perder tu cuenta si no lo haces)
+                        </Text>
+
+                        <View style={styles.modalButtons}>
+
+                            <TouchableOpacity
+                                style={[styles.modalBtn, styles.cancelBtn]}
+                                onPress={() => setLogoutModall(false)}
+                            >
+                                <Text style={styles.modalBtnText}>Cancelar</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.modalBtn, styles.confirmDeleteBtn]}
+                                onPress={onLogout}
+                            >
+                                <Text style={styles.modalBtnText}>
+                                    Sí, cerrar
+                                </Text>
+                            </TouchableOpacity>
+
+                        </View>
+
+                    </View>
+                </View>
+            </Modal>
+            <Modal
+                transparent
+                animationType="fade"
+                visible={deleteModal}
+                onRequestClose={() => setDeleteModal(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+
+                        <Text style={styles.modalTitle}>
+                            ⚠️ Eliminar cuenta
+                        </Text>
+
+                        <Text style={styles.modalMessage}>
+                            Esta acción eliminará tu cuenta permanentemente.
+                            {"\n\n"}
+                            Asegúrate de haber guardado tu clave privada.
+                        </Text>
+
+                        <View style={styles.modalButtons}>
+
+                            <TouchableOpacity
+                                style={[styles.modalBtn, styles.cancelBtn]}
+                                onPress={() => setDeleteModal(false)}
+                            >
+                                <Text style={styles.modalBtnText}>Cancelar</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.modalBtn, styles.confirmDeleteBtn]}
+                                onPress={handleDeleteAccount}
+                            >
+                                <Text style={styles.modalBtnText}>
+                                    Sí, eliminar
+                                </Text>
+                            </TouchableOpacity>
+
+                        </View>
+
+                    </View>
+                </View>
+            </Modal>
+            {/* Private Key Modal */}
             <Modal
                 animationType="fade"
                 transparent={true}
                 visible={privateKeyModal}
                 onRequestClose={() => setPrivateKeyModal(false)}
+                accessibilityViewIsModal={true}   // Important for modals
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
-
                         {!revealKey ? (
                             <>
-                                <Text style={styles.modalTitle}>⚠️ Advertencia</Text>
-
+                                <Text style={styles.modalTitle} accessibilityRole="header">⚠️ Advertencia importante</Text>
                                 <Text style={styles.warningMessage}>
                                     Tu clave privada controla completamente esta cuenta.
-                                    Si alguien la obtiene, podrá robar todos tus fondos.
-                                    {"\n\n"}
+                                    Si alguien la obtiene, podrá robar todos tus fondos.{'\n\n'}
                                     Nunca compartas esta clave con nadie.
                                 </Text>
-
                                 <View style={styles.modalButtons}>
                                     <TouchableOpacity
                                         style={[styles.modalBtn, styles.cancelBtn]}
                                         onPress={() => setPrivateKeyModal(false)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Cancelar"
                                     >
                                         <Text style={styles.modalBtnText}>Cancelar</Text>
                                     </TouchableOpacity>
-
                                     <TouchableOpacity
                                         style={[styles.modalBtn, styles.confirmBtn]}
                                         onPress={() => setRevealKey(true)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Entiendo el riesgo, continuar"
                                     >
                                         <Text style={styles.modalBtnText}>Entiendo</Text>
                                     </TouchableOpacity>
@@ -374,44 +569,44 @@ export default function AccountCard({ onBack }) {
                             </>
                         ) : (
                             <>
-                                <Text style={styles.modalTitle}>Clave privada</Text>
-
-                                <View style={styles.privateKeyBox}>
+                                <Text style={styles.modalTitle} accessibilityRole="header">Clave privada</Text>
+                                <View style={styles.privateKeyBox} accessible={true}>
                                     <Text selectable style={styles.privateKeyText}>
                                         {keypair?.secret()}
                                     </Text>
                                 </View>
-
                                 <TouchableOpacity
                                     style={styles.closeResultBtn}
                                     onPress={() => {
                                         setRevealKey(false);
                                         setPrivateKeyModal(false);
                                     }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cerrar y ocultar clave privada"
                                 >
                                     <Text style={styles.closeResultText}>Cerrar</Text>
                                 </TouchableOpacity>
                             </>
                         )}
-
                     </View>
                 </View>
             </Modal>
+
+            {/* Add Guardian Modal */}
             <Modal
                 animationType="slide"
                 transparent={true}
                 visible={modalVisible}
                 onRequestClose={closeModal}
+                accessibilityViewIsModal={true}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Agregar Guardián</Text>
+                        <Text style={styles.modalTitle} accessibilityRole="header">Agregar Guardián</Text>
 
                         {!result && !loading && (
                             <>
-                                <Text style={styles.modalLabel}>
-                                    Teléfono del guardián (ej: 573001234567)
-                                </Text>
+                                <Text style={styles.modalLabel}>Teléfono del guardián (ejemplo: 573001234567)</Text>
                                 <TextInput
                                     style={styles.input}
                                     placeholder="573xxxxxxxxx"
@@ -419,19 +614,25 @@ export default function AccountCard({ onBack }) {
                                     onChangeText={setPhone}
                                     keyboardType="phone-pad"
                                     autoFocus
+                                    accessibilityRole="text"
+                                    accessibilityLabel="Campo de teléfono del guardián"
+                                    accessibilityHint="Ingresa el número de teléfono del guardián en formato internacional"
                                 />
 
                                 <View style={styles.modalButtons}>
                                     <TouchableOpacity
                                         style={[styles.modalBtn, styles.cancelBtn]}
                                         onPress={closeModal}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Cancelar"
                                     >
                                         <Text style={styles.modalBtnText}>Cancelar</Text>
                                     </TouchableOpacity>
-
                                     <TouchableOpacity
                                         style={[styles.modalBtn, styles.confirmBtn]}
                                         onPress={handleAddGuardian}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Agregar guardián"
                                     >
                                         <Text style={styles.modalBtnText}>Agregar</Text>
                                     </TouchableOpacity>
@@ -441,26 +642,22 @@ export default function AccountCard({ onBack }) {
 
                         {loading && (
                             <View style={styles.center}>
-                                <ActivityIndicator size="large" color="#FF8A00" />
+                                <ActivityIndicator size="large" color="#FF8A00" accessibilityLabel="Cargando" />
                                 <Text style={styles.loadingText}>Procesando...</Text>
                             </View>
                         )}
 
                         {result && (
-                            <View style={styles.center}>
-                                <Text
-                                    style={[
-                                        styles.resultTitle,
-                                        { color: result.success ? "#4CAF50" : "#F44336" },
-                                    ]}
-                                >
+                            <View style={styles.center} accessible={true} accessibilityRole={result.success ? "alert" : "alert"} accessibilityLiveRegion="polite">
+                                <Text style={[styles.resultTitle, { color: result.success ? "#4CAF50" : "#F44336" }]}>
                                     {result.success ? "¡Éxito!" : "Error"}
                                 </Text>
                                 <Text style={styles.resultMessage}>{result.message}</Text>
-
                                 <TouchableOpacity
                                     style={styles.closeResultBtn}
                                     onPress={closeModal}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cerrar"
                                 >
                                     <Text style={styles.closeResultText}>Cerrar</Text>
                                 </TouchableOpacity>
@@ -469,8 +666,7 @@ export default function AccountCard({ onBack }) {
                     </View>
                 </View>
             </Modal>
-        </View>
-    );
+        </ScrollView>);
 }
 
 const ORANGE = "#FF8A00";
@@ -949,5 +1145,208 @@ const styles = StyleSheet.create({
     privateKeyText: {
         color: "#00E705",
         fontSize: 12,
+    },
+    actionsContainer: {
+        marginTop: 30,
+        gap: 12,
+    },
+
+    logoutBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+
+        backgroundColor: "#1A1A1A",
+        borderRadius: 14,
+        paddingVertical: 14,
+
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    logoutText: {
+        color: "#FFFFFF",
+        fontWeight: "600",
+    },
+
+    deleteBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        margin: 5,
+
+        backgroundColor: "rgba(255,77,77,0.08)",
+        borderRadius: 14,
+        paddingVertical: 14,
+
+        borderWidth: 1,
+        borderColor: "rgba(255,77,77,0.25)",
+    },
+
+    deleteText: {
+        color: "#FF4D4D",
+        fontWeight: "600",
+    },
+
+    /* MODAL */
+
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.7)",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 20,
+    },
+
+    modalContent: {
+        width: "100%",
+        backgroundColor: "#1A1A1A",
+        borderRadius: 16,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    modalTitle: {
+        color: "#FFFFFF",
+        fontSize: 18,
+        fontWeight: "600",
+        marginBottom: 10,
+    },
+
+    modalMessage: {
+        color: "#A0A0A0",
+        fontSize: 14,
+        marginBottom: 20,
+        lineHeight: 20,
+    },
+
+    modalButtons: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        gap: 10,
+    },
+
+    modalBtn: {
+        flex: 1,
+        paddingVertical: 12,
+        borderRadius: 12,
+        alignItems: "center",
+    },
+
+    cancelBtn: {
+        backgroundColor: "#2A2A2A",
+    },
+
+    confirmDeleteBtn: {
+        backgroundColor: "#FF4D4D",
+    },
+
+    modalBtnText: {
+        color: "#FFFFFF",
+        fontWeight: "600",
+    },
+    actionsContainer: {
+        marginTop: 30,
+        gap: 12,
+    },
+
+    logoutBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        margin: 5,
+        backgroundColor: "#1A1A1A",
+        borderRadius: 14,
+        paddingVertical: 14,
+
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    logoutText: {
+        color: "#FFFFFF",
+        fontWeight: "600",
+    },
+
+    deleteBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+
+        backgroundColor: "rgba(255,77,77,0.08)",
+        borderRadius: 14,
+        paddingVertical: 14,
+
+        borderWidth: 1,
+        borderColor: "rgba(255,77,77,0.25)",
+    },
+
+    deleteText: {
+        color: "#FF4D4D",
+        fontWeight: "600",
+    },
+
+    /* MODAL */
+
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.7)",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 20,
+    },
+
+    modalContent: {
+        width: "100%",
+        backgroundColor: "#1A1A1A",
+        borderRadius: 16,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: "#2A2A2A",
+    },
+
+    modalTitle: {
+        color: "#FFFFFF",
+        fontSize: 18,
+        fontWeight: "600",
+        marginBottom: 10,
+    },
+
+    modalMessage: {
+        color: "#A0A0A0",
+        fontSize: 14,
+        marginBottom: 20,
+        lineHeight: 20,
+    },
+
+    modalButtons: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        gap: 10,
+    },
+
+    modalBtn: {
+        flex: 1,
+        paddingVertical: 12,
+        borderRadius: 12,
+        alignItems: "center",
+    },
+
+    cancelBtn: {
+        backgroundColor: "#2A2A2A",
+    },
+
+    confirmDeleteBtn: {
+        backgroundColor: "#FF4D4D",
+    },
+
+    modalBtnText: {
+        color: "#FFFFFF",
+        fontWeight: "600",
     },
 });

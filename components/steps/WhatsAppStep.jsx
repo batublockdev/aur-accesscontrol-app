@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     StyleSheet,
     Text,
@@ -10,8 +10,45 @@ export default function WhatsAppStep({ onNext, onBack }) {
     const [phone, setPhone] = useState("");
     const [sent, setSent] = useState(false);
     const [loading, setLoading] = useState(false);
+const [step, setStep] = useState(1)
+const [confirmPhone, setConfirmPhone] = useState("")
+const [error, setError] = useState("")
+    useEffect(() => {
+       //clearAllSecureData();
+setError("");
+console.log("cam")
+    }, [phone, confirmPhone]);
+const handleNext = () => {
+  if (!phone.startsWith("+")) {
+    setError("Incluye el código de país (ej: +57)")
+    return
+  }
 
-    const sendRequest = async () => {
+  if (phone.length < 8) {
+    setError("Número inválido")
+    return
+  }
+
+  setError("")
+  setStep(2)
+}
+const cleanPhone = (num) => {
+  return num.replace(/^\+/, "") // removes only leading +
+}
+
+const handleConfirm = async () => {
+  if (phone !== confirmPhone) {
+    setError("Los números no coinciden")
+    return
+  }
+
+  setError("")
+  const sanitizedPhone = cleanPhone(phone)
+
+  console.log("Número enviado:", sanitizedPhone)
+  await sendRequest(sanitizedPhone);
+}
+    const sendRequest = async (phoneReady) => {
         try {
             setLoading(true);
 
@@ -19,7 +56,7 @@ export default function WhatsAppStep({ onNext, onBack }) {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    contact: phone,
+                    contact: phoneReady,
                     type: "phone",
                 }),
             });
@@ -30,8 +67,13 @@ export default function WhatsAppStep({ onNext, onBack }) {
                 alert(data.error || "Error enviando solicitud");
                 return;
             }
+ console.log("data h", data)
 
-            setSent(true);
+                const dbUser = data.user || {};
+                onNext(
+                    { phone: phoneReady, verification: true },
+                    dbUser
+                );
 
         } catch (err) {
             console.log(err);
@@ -41,7 +83,7 @@ export default function WhatsAppStep({ onNext, onBack }) {
         }
     };
 
-    const checkStatus = async () => {
+   /* const checkStatus = async () => {
         try {
             setLoading(true);
 
@@ -52,17 +94,9 @@ export default function WhatsAppStep({ onNext, onBack }) {
             });
 
             const data = await res.json();
+           
 
-            if (data.verified) {
-                const dbUser = data.user || {};
-
-                onNext(
-                    { phone, verification: true },
-                    dbUser
-                );
-            } else {
-                alert("Aún no has confirmado en WhatsApp");
-            }
+            
 
         } catch (err) {
             console.log(err);
@@ -70,7 +104,7 @@ export default function WhatsAppStep({ onNext, onBack }) {
         } finally {
             setLoading(false);
         }
-    };
+    };*/
 
     const changeNumber = () => {
         setSent(false);
@@ -78,56 +112,66 @@ export default function WhatsAppStep({ onNext, onBack }) {
 
     return (
 
-        <View style={styles.container}>
-            <Text style={styles.title}>Confirma tu WhatsApp</Text>
+<View style={styles.container}>
+  <Text style={styles.title}>Ingresa tu número</Text>
 
-            {!sent ? (
-                <>
-                    <TextInput
-                        placeholder="Número de WhatsApp"
-                        placeholderTextColor="#6B6B6B"
-                        value={phone}
-                        onChangeText={setPhone}
-                        style={styles.input}
-                        keyboardType="phone-pad"
-                    />
+  {step === 1 && (
+    <>
+      <Text style={styles.paragraph}>
+        Incluye el código de país (ej: +57)
+      </Text>
 
-                    <TouchableOpacity style={styles.button} onPress={sendRequest}>
-                        <Text style={styles.buttonText}>
-                            {loading ? "Enviando..." : "Confirmar en WhatsApp"}
-                        </Text>
-                    </TouchableOpacity>
-                </>
-            ) : (
-                <>
-                    <Text style={styles.paragraph}>
-                        Enviamos un mensaje de verificación a:
-                    </Text>
+      <TextInput
+        placeholder="+57 300 123 4567"
+        placeholderTextColor="#6B6B6B"
+        value={phone}
+        onChangeText={setPhone}
+        style={styles.input}
+        keyboardType="phone-pad"
+      />
 
-                    <Text style={styles.phone}>{phone}</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
-                    <Text style={styles.paragraph}>
-                        Ve a WhatsApp y confirma el mensaje.
-                    </Text>
+      <TouchableOpacity style={styles.button} onPress={handleNext}>
+        <Text style={styles.buttonText}>Continuar</Text>
+      </TouchableOpacity>
+    </>
+  )}
 
-                    <TouchableOpacity style={styles.button} onPress={checkStatus}>
-                        <Text style={styles.buttonText}>
-                            {loading ? "Verificando..." : "Ya confirmé"}
-                        </Text>
-                    </TouchableOpacity>
+  {step === 2 && (
+    <>
+      <Text style={styles.paragraph}>
+        Confirma tu número ingresándolo nuevamente
+      </Text>
 
-                    <TouchableOpacity style={styles.secondaryButton} onPress={changeNumber}>
-                        <Text style={styles.secondaryText}>Cambiar número</Text>
-                    </TouchableOpacity>
+      <Text style={styles.phone}>{phone}</Text>
 
-                    {onBack && (
-                        <TouchableOpacity style={styles.secondaryButton} onPress={onBack}>
-                            <Text style={styles.secondaryText}>Volver</Text>
-                        </TouchableOpacity>
-                    )}
-                </>
-            )}
-        </View>
+      <TextInput
+        placeholder="Repite tu número"
+        placeholderTextColor="#6B6B6B"
+        value={confirmPhone}
+        onChangeText={setConfirmPhone}
+        style={styles.input}
+        keyboardType="phone-pad"
+      />
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <TouchableOpacity style={styles.button} onPress={handleConfirm}>
+        <Text style={styles.buttonText}>
+          {loading ? "Verificando..." : "Confirmar"}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.secondaryButton}
+        onPress={() => setStep(1)}
+      >
+        <Text style={styles.secondaryText}>Editar número</Text>
+      </TouchableOpacity>
+    </>
+  )}
+</View>
 
     );
 }
@@ -145,6 +189,7 @@ const styles = StyleSheet.create({
         fontSize: 26,
         fontWeight: "600",
         marginBottom: 20,
+        textAlign: "center"
     },
 
     input: {
@@ -196,6 +241,12 @@ const styles = StyleSheet.create({
 
     secondaryText: {
         color: "#A0A0A0",
+        fontSize: 14,
+    },
+        error: {
+            margin: 5,
+            textAlign: "center",
+        color: "#fd0707",
         fontSize: 14,
     },
 });

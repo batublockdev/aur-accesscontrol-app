@@ -6,12 +6,14 @@ const AppContext = createContext();
 // 2️⃣ Provide it globally
 export const AppProvider = ({ children }) => {
     const [keypair, setKeypair] = useState(null);
+        const [pubkey, setpubkey] = useState(null);
+
     const [invitado, setinvitado] = useState(false);
     const [onboardingDone, setOnboardingDone] = useState(false);
 
 
     return (
-        <AppContext.Provider value={{ keypair, setKeypair, invitado, setinvitado, onboardingDone, setOnboardingDone }}>
+        <AppContext.Provider value={{pubkey, setpubkey, keypair, setKeypair, invitado, setinvitado, onboardingDone, setOnboardingDone }}>
             {children}
         </AppContext.Provider>
     );

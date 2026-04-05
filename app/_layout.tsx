@@ -41,33 +41,6 @@ Notifications.registerTaskAsync(BACKGROUND_NOTIFICATION_TASK);
 
 export default function RootLayout() {
 
-
-
-
-  /*const clearAllSecureData = async () => {
-    try {
-      const keys = [
-        "wallet_keystore",
-        "public_key",
-        "dataChangeSigner",
-        "onboarding_complexxxx1",
-      ];
-
-      await Promise.all(
-        keys.map((key) => SecureStore.deleteItemAsync(key))
-      );
-
-      console.log("✅ All secure data deleted");
-    } catch (error) {
-      console.error("❌ Error clearing secure data:", error);
-    }
-  };*/
-
-
-
-
-
-
   return (
     <NotificationProvider>
       <SafeScreen>

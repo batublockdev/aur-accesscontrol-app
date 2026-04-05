@@ -1,4 +1,3 @@
-import { registerForPushNotificationsAsync } from "@/utils/registerForPushNotificationsAsync";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import * as StellarSdk from "@stellar/stellar-sdk";
@@ -166,7 +165,7 @@ export default function Solicitudes({ onSelect }) {
     const [loading, setLoading] = useState(false);
     const [error404, setError404] = useState(false);
     const [showAccount, setShowAccount] = useState(false);
-    const { keypair, setKeypair, invitado, setinvitado, onboardingDone, setOnboardingDone } = useApp();
+    const { keypair, setKeypair, invitado, setinvitado, onboardingDone,pubkey, setOnboardingDone } = useApp();
 
     const [tab, setTab] = useState("PENDING");
     // ✅ FILTERS GO HERE
@@ -192,16 +191,16 @@ export default function Solicitudes({ onSelect }) {
         } finally {
         }
     };
+
     async function load() {
         try {
             setError404(false)
             setRefreshing(true);
 
             console.log("Loading solicitudes");
-            const phone = await registerForPushNotificationsAsync();
 
             const res = await fetch(
-                `https://aur-api-production.up.railway.app/transactions/${encodeURIComponent(phone)}`,
+                `https://aur-api-production.up.railway.app/transactions/${encodeURIComponent(pubkey)}`,
                 {
                     method: "GET",
                     headers: { "Content-Type": "application/json" },

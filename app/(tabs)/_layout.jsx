@@ -13,7 +13,7 @@ const TabsLayout = () => {
 
     const server = new Horizon.Server("https://horizon.stellar.org");
 
-    const { keypair, setKeypair, invitado, setinvitado, setOnboardingDone } = useApp();
+    const { keypair, setKeypair, invitado, setinvitado, setOnboardingDone, pubkey, setpubkey } = useApp();
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isActive, setIsActive] = useState(false);
@@ -159,6 +159,7 @@ const TabsLayout = () => {
             const pubKey = await getPublicKey();
             const datapubKey = JSON.parse(pubKey)
             console.log(datapubKey.publicKey);
+            setpubkey(datapubKey.publicKey);
             if (datapubKey.publicKey != ky.publicKey()) {
                 const isSigner = await verifyAddresAsSigner(datapubKey.publicKey, ky.publicKey());
                 console.log(isSigner);

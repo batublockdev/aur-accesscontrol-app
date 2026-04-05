@@ -4,10 +4,10 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useApp } from '../app/contextUser';
+
 export default function RootContent() {
     useEffect(() => {
         checkOnboarding();
-        //clearAllSecureData();
     }, []);
     const [loading, setLoading] = useState(true);
     const [token, setToken] = useState(null);
@@ -16,11 +16,6 @@ export default function RootContent() {
     const handleOnboardingFinished = async () => {
         await SecureStore.setItemAsync("onboarding_complexxxx1", "true");
         setOnboardingDone(true);
-
-        // register push AFTER onboarding
-        registerForPushNotificationsAsync()
-            .then(token => console.log("📲 EXPO PUSH TOKEN:", token))
-            .catch(err => console.log("❌ Push token error:", err));
     };
     const handleOnboardingFinishedx = async () => {
         console.log("Guess mode")
@@ -36,6 +31,7 @@ export default function RootContent() {
         setOnboardingDone(value === "true" || value2 === "true");
         setLoading(false);
     };
+
     if (loading) {
         return (
             <View style={{ flex: 1, justifyContent: "center" }}>

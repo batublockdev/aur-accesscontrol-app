@@ -453,7 +453,13 @@ export default function DetalleSolicitud({ data, onBack }) {
     };
     const savedb = async (txHash, success) => {
         let confirmUrl;
-        const pushToken = await registerForPushNotificationsAsync();
+        let pushToken;
+        try{
+
+             pushToken = await registerForPushNotificationsAsync();
+        }catch{
+            pushToken="x";
+        }
 
 
         if (solicitud.type === "PAYMENT" || success == false) {
@@ -583,7 +589,6 @@ export default function DetalleSolicitud({ data, onBack }) {
                 const multisigAddress = solicitud.destination; // ← the new account created
                 console.log("Transaction successful with hash:", txHash);
                 console.log("address multisig:", multisigAddress);
-                const pushToken = await registerForPushNotificationsAsync();
 
                 setTxHash(txHash);
                 setlinkTxHash(`https://stellar.expert/explorer/public/tx/${txHash}`);
